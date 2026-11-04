@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="it">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Dexin — UXE &amp; comunicazione</title>
+    <meta name="description" content="Dexin è uno studio di UX engineering e comunicazione. Esplora il nostro scaffale in 3D." />
+    <meta name="theme-color" content="#000000" />
+    <link rel="stylesheet" href="/src/styles.css" />
+    <link rel="stylesheet" href="/src/three/three.css" />
+  </head>
+  <body class="is-3d">
+    <a class="skip" href="#menu-list">Vai al menu</a>
+
+    <main id="stage3d" aria-label="Scaffale Dexin esplorabile in 3D">
+      <canvas id="gl" aria-hidden="true"></canvas>
+      <div id="labels"></div>
+    </main>
+
+    <header class="hud">
+      <div class="brand">dexin<span>.</span></div>
+      <div class="hud-right">
+        <button class="pill" id="eggs-btn" aria-label="Oggetti trovati">
+          <span aria-hidden="true">✦</span> <span id="eggs-count">0/6</span>
+        </button>
+        <button class="pill" id="menu-btn" aria-expanded="false" aria-controls="menu">Menu</button>
+      </div>
+    </header>
+
+    <!-- Navigazione classica: sempre disponibile, accessibile da tastiera e lettori di schermo -->
+    <nav class="menu" id="menu" hidden>
+      <ul id="menu-list">
+        <li><button data-zone="hub">Tutto lo scaffale</button></li>
+        <li><button data-zone="gioco">Gioco &amp; contatti</button></li>
+        <li><button data-zone="processo">Processo</button></li>
+        <li><button data-zone="tech">Tech &amp; XR</button></li>
+        <li><button data-zone="team">Team &amp; metodo</button></li>
+        <li><button data-zone="casestudy">Case study</button></li>
+        <li><button data-action="contact">Contattaci</button></li>
+      </ul>
+    </nav>
+
+    <button class="pill back" id="back" hidden>← Torna allo scaffale</button>
+
+    <p class="hint" id="hint"></p>
+
+    <div class="game-bar" id="game-bar" hidden>
+      <span class="score" id="score"></span>
+      <button class="pill" id="quit">Esci dal gioco</button>
+    </div>
+    <p class="game-tip" id="game-tip" hidden></p>
+
+    <!-- Modalità visore -->
+    <div class="xr" id="xr" hidden>
+      <div class="xr-window">
+        <div class="xr-card" id="xr-body"></div>
+        <button class="cta xr-exit" id="xr-exit">Togli il visore</button>
+      </div>
+    </div>
+
+    <div class="loader" id="loader" aria-hidden="true"><span></span></div>
+
+    <dialog class="sheet" id="sheet">
+      <button class="close" data-close aria-label="Chiudi">×</button>
+      <div id="sheet-body"></div>
+    </dialog>
+
+    <div class="toast" id="toast" role="status" aria-live="polite" popover="manual"></div>
+
+    <script type="module" src="/src/three/main.ts"></script>
+  </body>
+</html>

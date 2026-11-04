@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="it">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Dexin — versione video (archivio)</title>
+    <meta name="description" content="Dexin è uno studio di UX engineering e comunicazione. Esplora il nostro scaffale." />
+    <meta name="theme-color" content="#000000" />
+    <link rel="preload" as="image" type="image/avif"
+      imagesrcset="/img/6041-1200.avif 1200w, /img/6041-2400.avif 2400w" imagesizes="max(100vw, 178vh)" fetchpriority="high" />
+    <link rel="stylesheet" href="/src/styles.css" />
+  </head>
+  <body>
+    <a class="skip" href="#menu-list">Vai al menu</a>
+
+    <main id="viewport" aria-label="Scaffale Dexin esplorabile"></main>
+
+    <header class="hud">
+      <div class="brand">dexin<span>.</span></div>
+      <div class="hud-right">
+        <button class="pill" id="eggs-btn" aria-label="Oggetti trovati">
+          <span aria-hidden="true">✦</span> <span id="eggs-count">0/5</span>
+        </button>
+        <button class="pill" id="menu-btn" aria-expanded="false" aria-controls="menu">Menu</button>
+      </div>
+    </header>
+
+    <button class="pill back" id="back-btn" hidden>← Torna allo scaffale</button>
+
+    <p class="hint" id="hint">Clicca sugli oggetti con l'etichetta. Alcuni segreti non ce l'hanno.</p>
+
+    <div class="loader" id="loader" aria-hidden="true"><span></span></div>
+
+    <!-- Navigazione classica: sempre disponibile, indicizzabile e accessibile -->
+    <nav class="menu" id="menu" hidden>
+      <ul id="menu-list">
+        <li><button data-go="gioco">Gioco &amp; contatti</button></li>
+        <li><button data-info="libri">Metodo</button></li>
+        <li><button data-info="divano">Team</button></li>
+        <li><button data-info="visore">Esperienze XR</button></li>
+        <li><button data-info="poster">Case study</button></li>
+        <li><button data-info="quaderno">Blog</button></li>
+        <li><button data-action="contact">Contattaci</button></li>
+      </ul>
+    </nav>
+
+    <dialog class="sheet" id="sheet">
+      <button class="close" data-close aria-label="Chiudi">×</button>
+      <div id="sheet-body"></div>
+    </dialog>
+
+    <div class="toast" id="toast" role="status" aria-live="polite" popover="manual"></div>
+
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
