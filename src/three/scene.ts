@@ -5,6 +5,7 @@
 
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { buildProps, type Props } from './props';
 
 export type LightId = 'red' | 'yellow' | 'green';
@@ -318,29 +319,50 @@ export function buildScene(): SceneParts {
     return shadowed(g);
   };
 
-  /* Pila di bicchieri rossi: cliccandola si gioca */
-  const stack = new THREE.Group();
-  const stackBase = makeCup(PALETTE.red, 1.25);
-  stack.add(stackBase);
-  for (let i = 1; i <= 8; i++) {
-    const ring = new THREE.Mesh(new THREE.TorusGeometry(CUP.top + 0.01 + i * 0.002, 0.03, 8, 40), mat(i % 2 ? PALETTE.red : 0xffffff, 0.35));
-    ring.rotation.x = Math.PI / 2;
-    ring.position.y = 1.25 + i * 0.055;
-    shadowed(ring);
-    stack.add(ring);
-  }
+  // pila di bicchieri infilati uno nell'altro: il primo intero, degli altri si vede solo la fascia chiara del bordo.
+  // Le fasce e i bordi arrotolati sono uniti in un'unica geometria (una sola chiamata di disegno per pila)
+  const makeStack = (color: number, band: number, height: number, n: number, step: number, rim = 0xf6f4f4) => {
+    const g = makeCup(color, height);
+    const r = (t: number) => CUP.bottom + (CUP.top - CUP.bottom) * t;
+    const t0 = 1 - step / height;
+    const walls: THREE.BufferGeometry[] = [];
+    const lips: THREE.BufferGeometry[] = [];
+    for (let i = 1; i <= n; i++) {
+      const y = height + (i - 1) * step;
+      const bandGeo = new THREE.LatheGeometry([
+        new THREE.Vector2(r(t0) - 0.004, 0), new THREE.Vector2(r(t0) + 0.004, step * 0.3),
+        new THREE.Vector2(r(1) + 0.008, step * 0.85), new THREE.Vector2(r(1) + 0.012, step),
+      ], 48);
+      bandGeo.translate(0, y, 0);
+      const lip = new THREE.TorusGeometry(CUP.top + 0.014, step * 0.36, 8, 48);
+      lip.rotateX(Math.PI / 2);
+      lip.translate(0, y + step, 0);
+      walls.push(bandGeo);
+      lips.push(lip);
+    }
+    // strisce alternate come nella foto: la fascia del colore del bicchiere e il bordo arrotolato chiaro
+    g.add(shadowed(new THREE.Mesh(mergeGeometries(walls), plastic(band, THREE.DoubleSide))));
+    g.add(shadowed(new THREE.Mesh(mergeGeometries(lips), plastic(rim, THREE.FrontSide))));
+    return g;
+  };
+
+  /* Pila di bicchieri rossi in piedi (cliccandola si gioca), con una pallina in cima */
+  const RED_STACK = { height: 1.25, n: 10, step: 0.1 };
+  const stack = makeStack(PALETTE.red, 0xd9706c, RED_STACK.height, RED_STACK.n, RED_STACK.step);
   stack.position.set(-2.89, 0, -1.84);
   stack.name = 'pila';
   pickable(stack, 'beerpong');
   scene.add(stack);
-  anchor(stack, 'beerpong', 0, 1.9, 0);
-  anchor(stack, 'zone:gioco', -0.1, 2.25, 0);
+  const stackTop = RED_STACK.height + RED_STACK.n * RED_STACK.step;
+  anchor(stack, 'beerpong', 0, stackTop + 0.3, 0);
+  anchor(stack, 'zone:gioco', -0.1, stackTop + 0.6, 0);
 
-  /* Bicchieri blu sdraiati e palline */
-  const blue = makeCup(PALETTE.blue, 1.3);
-  blue.rotation.set(0, -0.5, -Math.PI / 2 + 0.12);
-  blue.position.set(-3.24, 0.53, -1.47);
-  blue.scale.setScalar(1.4);
+  /* Pila di bicchieri blu sdraiata, con l'apertura verso destra e le palline che escono */
+  const blue = makeStack(PALETTE.blue, 0x2f4fc0, 1.25, 10, 0.085, 0xeef0f6);
+  // inclinata quanto basta perché il fianco del primo bicchiere appoggi sul piano
+  blue.rotation.set(0, -0.5, -Math.PI / 2 + 0.088);
+  blue.position.set(-3.4, 0.34, -1.0);
+  blue.scale.setScalar(1.05);
   blue.name = 'blu';
   scene.add(blue);
   const balls = new THREE.Group();
@@ -348,9 +370,15 @@ export function buildScene(): SceneParts {
   scene.add(balls);
   const ballMat = mat(PALETTE.orange, 0.62); // le palline da ping pong sono opache
   const ballGeo = new THREE.SphereGeometry(0.2, 24, 16);
-  [[-2.35, 0.95], [-2.0, 1.35], [-1.7, 0.9], [-2.3, 1.65], [-1.65, 1.6], [-2.6, 1.3], [-1.95, 1.95]].forEach(([x, z]) => {
+  [
+    [-1.0, 0.2, -0.12], [-0.62, 0.2, -0.28], [-0.92, 0.2, -0.52], [-1.28, 0.2, -0.46],
+    [-0.56, 0.2, 0.1], [-0.78, 0.2, -0.8], [-1.16, 0.2, -0.86],
+    [-0.83, 0.52, -0.33], // appoggiata sulle altre
+    [-1.62, 0.29, -0.03], // rimasta dentro l'apertura della pila blu
+    [-2.89, stackTop - 0.28, -1.84], // dentro il bicchiere in cima alla pila rossa
+  ].forEach(([x, y, z]) => {
     const b = shadowed(new THREE.Mesh(ballGeo, ballMat));
-    b.position.set(x + 0.38, 0.2, z - 2.29);
+    b.position.set(x, y, z);
     pickable(b, 'beerpong');
     balls.add(b);
   });

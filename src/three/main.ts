@@ -58,7 +58,7 @@ const blobTex = (() => {
 const blobMat = new THREE.MeshBasicMaterial({ map: blobTex, transparent: true, depthWrite: false, toneMapped: false });
 const CONTACT: [string, number, number, number?, number?][] = [
   // oggetto, larghezza, profondità, spostamento x, spostamento z (in coordinate dell'oggetto)
-  ['pila', 1.3, 1.3], ['blu', 1.3, 2.0], ['semaforo', 1.6, 1.6], ['lavagna', 3.0, 0.7, 0, 0.3],
+  ['pila', 1.3, 1.3], ['blu', 2.3, 0.9, 1.12, 0], ['semaforo', 1.6, 1.6], ['lavagna', 3.0, 0.7, 0, 0.3],
   ['quaderno', 2.2, 2.8], ['mano', 1.0, 1.0], ['visore', 2.8, 1.8], ['vinile', 1.5, 1.5],
   ['divano', 4.0, 1.9], ['omino', 0.7, 0.7], ['libri', 3.6, 2.6], ['alieno', 2.6, 1.6], ['pizza', 3.0, 0.9, 0, 0.2],
 ];
