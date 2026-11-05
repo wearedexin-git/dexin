@@ -35,8 +35,8 @@ export const CUP = { top: 0.42, bottom: 0.31, height: 1.1 };
 export const CABINET = { seams: [-6.2, 0.35, 6.97, 13.4], knobs: [-0.25, 0.95, 12.8, 14.0], front: 0.4 };
 
 export const PALETTE = {
-  wall: 0xeceae6,
-  cabinet: 0xf4f4f2,
+  wall: 0xe8e9ea,
+  cabinet: 0xf2f3f3,
   yellow: 0xffc928,
   red: 0xe23a2e,
   blue: 0x2346c8,
@@ -216,10 +216,10 @@ export function buildScene(): SceneParts {
   windowLight.lookAt(8, 2.5, -1.8);
   scene.add(windowLight);
   // la luce ambiente ora arriva soprattutto dalla mappa d'ambiente (main.ts); l'emisferica resta come riempimento
-  scene.add(new THREE.HemisphereLight(0xffffff, 0xd9d4cc, 0.25));
+  scene.add(new THREE.HemisphereLight(0xffffff, 0xd2d4d6, 0.25));
   // luce principale dall'alto, davanti a sinistra (come nella foto: le ombre cadono sulla parete a destra)
-  const sun = new THREE.DirectionalLight(0xfff4e8, 2.3);
-  sun.position.set(-7, 13, 12);
+  const sun = new THREE.DirectionalLight(0xfffcf8, 2.3);
+  sun.position.set(-8, 17, 4);
   sun.target.position.set(4, 0, -1.2);
   scene.add(sun.target);
   sun.castShadow = true;
@@ -231,7 +231,7 @@ export function buildScene(): SceneParts {
   scene.add(sun);
   // cono di luce morbido: dà alla parete e al mobile la sfumatura naturale della foto
   const fill = new THREE.SpotLight(0xffffff, 260, 0, 0.75, 1, 1.6);
-  fill.position.set(3, 17, 12);
+  fill.position.set(3, 18, 3);
   fill.target.position.set(4, 2, -2.6);
   scene.add(fill, fill.target);
   // luce colorata che "esce" dalla lente accesa del semaforo
@@ -244,6 +244,17 @@ export function buildScene(): SceneParts {
   wall.receiveShadow = true;
   wall.name = 'parete';
   scene.add(wall);
+  // montanti della vetrata, come nella foto: bordo del vetro a sinistra, profilo scuro a destra dietro l'alieno
+  const strip = (x: number, w: number, color: number, z = -2.56) => {
+    const m = new THREE.Mesh(new THREE.BoxGeometry(w, 26, 0.06), mat(color, 0.5, { metalness: 0.15 }));
+    m.position.set(x, 13, z);
+    m.receiveShadow = true;
+    scene.add(m);
+  };
+  strip(-5.95, 0.4, 0xb4b8bc);
+  strip(-6.17, 0.06, 0x41464b, -2.54);
+  strip(14.9, 0.8, 0x6a6f74);
+  strip(14.52, 0.05, 0x3f4348, -2.52);
 
   // mobile lungo tutto lo scaffale, profondo 3 unità come nella foto: da x = -10.5 a x = 19.5, da z = -2.6 a z = 0.4
   const cabinet = shadowed(new THREE.Mesh(new RoundedBoxGeometry(30, 4.4, 3.0, 4, 0.08), mat(PALETTE.cabinet, 0.4)), false);
@@ -333,9 +344,9 @@ export function buildScene(): SceneParts {
   const boxMats = [mat(0xe9e5dc, 0.9), mat(0xe9e5dc, 0.9), mat(0xf1eee8, 0.9), mat(0xe2ddd3, 0.9),
     new THREE.MeshStandardMaterial({ map: pizzaBoxTexture(), roughness: 0.85 }), mat(0xf2f2f2, 0.8)];
   const pizza = shadowed(new THREE.Mesh(new THREE.BoxGeometry(3.2, 3.2, 0.42), boxMats));
-  pizza.position.set(-5.28, 1.98, -1.26);
+  pizza.position.set(-5.28, 1.98, -1.1);
   pizza.scale.setScalar(1.25);
-  pizza.rotation.set(-0.1, 0.18, 0);
+  pizza.rotation.set(-0.05, 0.72, 0, 'YXZ'); // di taglio, appoggiata alla parete col lato destro
   pizza.name = 'pizza';
   pickable(pizza, 'pizza');
   scene.add(pizza);

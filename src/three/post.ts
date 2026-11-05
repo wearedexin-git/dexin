@@ -12,9 +12,9 @@ import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 const GradeShader = {
   uniforms: {
     tDiffuse: { value: null },
-    vignette: { value: 0.22 },
+    vignette: { value: 0.1 },
     grain: { value: 0.0 },
-    tint: { value: new THREE.Vector3(1.02, 1.0, 0.975) }, // luci appena calde, come in ufficio
+    tint: { value: new THREE.Vector3(0.995, 1.0, 1.01) }, // bianco neutro da ufficio, come nella foto
   },
   vertexShader: /* glsl */ `
     varying vec2 vUv;
