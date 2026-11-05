@@ -240,25 +240,65 @@ export function buildProps({ scene, mat, shadowed, pickable, anchor }: PropsCtx)
   anchor(margarita, 'zone:casestudy', 1.9, -2.2, 0.1);
   poster(macchiatoTexture(), 8.25, 6.57, 'poster-macchiato', 0.68);
 
-  /* Mano verde stampata in 3D, low poly, su un supporto bianco curvo */
+  /* Mano verde stampata in 3D, low poly: il gesto "ma che vuoi" (dita unite a punta verso l'alto),
+     su un piedistallo bianco con il supporto curvo dietro l'avambraccio */
   const hand = new THREE.Group();
-  const green = mat(0x3fd23a, 0.5, { flatShading: true });
-  const forearm = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.3, 1.5, 7), green);
-  forearm.position.y = 0.75;
-  const fist = new THREE.Mesh(new THREE.DodecahedronGeometry(0.34, 0), green);
-  fist.position.y = 1.6;
-  fist.scale.set(1, 1.15, 0.85);
-  const fingers = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.2, 0.2), green);
-  fingers.position.set(0.02, 1.9, 0.08);
-  const handPivot = new THREE.Group(); // ruota intorno al polso per "salutare"
-  handPivot.add(forearm, fist, fingers);
-  handPivot.rotation.z = -0.25;
-  const stand = new THREE.Mesh(new THREE.TorusGeometry(0.7, 0.09, 8, 24, Math.PI * 0.7), mat(0xf4f4f0, 0.5));
-  stand.rotation.set(-Math.PI / 2, 0, Math.PI * 0.15);
-  stand.position.y = 0.08;
-  hand.add(stand, handPivot);
+  const green = mat(0x3fd23a, 0.55, { flatShading: true });
+  const white = mat(0xf4f4f0, 0.5);
+  // sfaccettature irregolari, come una stampa 3D a pochi poligoni
+  const facet = (g: THREE.BufferGeometry, amount: number, seed: number) => {
+    const pos = g.attributes.position as THREE.BufferAttribute;
+    const seen = new Map<string, [number, number, number]>();
+    for (let i = 0; i < pos.count; i++) {
+      // arrotondato (e senza -0): i vertici della cucitura del tornio coincidono e non si apre una fessura
+      const q = (v: number) => Math.round(v * 1000) + 0;
+      const key = `${q(pos.getX(i))},${q(pos.getY(i))},${q(pos.getZ(i))}`;
+      if (!seen.has(key)) {
+        const h = Math.sin(seen.size * 12.9898 + seed * 78.233) * 43758.5453;
+        const r = h - Math.floor(h);
+        const k = 1 + (r - 0.5) * amount;
+        seen.set(key, [k, (r - 0.5) * amount * 0.3, k]);
+      }
+      const [kx, dy, kz] = seen.get(key)!;
+      pos.setXYZ(i, pos.getX(i) * kx, pos.getY(i) + dy * 0.2, pos.getZ(i) * kz);
+    }
+    g.computeVertexNormals();
+    return g;
+  };
+  const handLathe = (profile: [number, number][], segments: number, seed: number, amount = 0.14) =>
+    facet(new THREE.LatheGeometry(profile.map(([r, y]) => new THREE.Vector2(r, y)), segments), amount, seed);
+
+  const plinth = new THREE.Mesh(new RoundedBoxGeometry(0.6, 0.18, 0.46, 2, 0.03), white);
+  plinth.position.y = 0.09;
+  const handBack = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.26, 0.5, 20, 1, true, Math.PI * 0.55, Math.PI * 0.9), mat(0xf4f4f0, 0.5, { side: THREE.DoubleSide }));
+  handBack.position.set(0, 0.43, -0.03);
+
+  const handPivot = new THREE.Group(); // ruota alla base: il movimento avanti e indietro del gesto
+  handPivot.position.y = 0.18;
+  // avambraccio (dal piedistallo al polso) e mano, in un unico profilo
+  const arm = new THREE.Mesh(handLathe([
+    [0.0, 0], [0.215, 0], [0.205, 0.3], [0.19, 0.6], [0.165, 0.9], [0.155, 0.98], [0.185, 1.08], [0.225, 1.2],
+    [0.235, 1.32], [0.22, 1.43], [0.185, 1.52], [0.13, 1.6], [0.06, 1.65], [0.0, 1.66],
+  ], 7, 1), green);
+  arm.scale.z = 0.82;
+  // dita unite verso la punta: quattro davanti, il pollice di lato
+  const fingerGeo = facet(new THREE.CapsuleGeometry(0.065, 0.2, 1, 5), 0.18, 2);
+  // ogni dito parte dal bordo del palmo e si piega verso il centro: le punte si toccano sopra la mano
+  [[-0.11, 0.08, -0.42], [-0.04, 0.12, -0.15], [0.04, 0.12, 0.15], [0.11, 0.08, 0.42]].forEach(([x, z, tilt], i) => {
+    const f = new THREE.Mesh(fingerGeo, green);
+    f.position.set(x * 0.85, 1.52 + (i === 1 || i === 2 ? 0.02 : 0), z);
+    f.rotation.set(-0.45, 0, tilt);
+    handPivot.add(f);
+  });
+  const thumb = new THREE.Mesh(fingerGeo, green);
+  thumb.position.set(0.1, 1.42, 0.15);
+  thumb.rotation.set(-0.5, 0, 0.75);
+  thumb.scale.set(1.1, 0.9, 1.1);
+  handPivot.add(arm, thumb);
+  hand.add(plinth, handBack, handPivot);
+  hand.userData.pivot = handPivot;
   hand.position.set(3.61, 0, -1.93);
-  hand.scale.setScalar(0.8);
+  hand.scale.setScalar(1.15); // altezza misurata sulla foto
   hand.name = 'mano';
   add(hand, 'mano');
 

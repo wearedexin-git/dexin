@@ -436,9 +436,11 @@ function squash(obj: THREE.Object3D) {
     return t < 2 || (obj.scale.set(1, 1, 1), (obj.rotation.z = 0), false);
   });
 }
+// il gesto "ma che vuoi": la mano va avanti e indietro dalla base
 function wave(obj: THREE.Object3D) {
-  const r0 = obj.rotation.z;
-  animate((t) => { obj.rotation.z = r0 + Math.sin(t * 10) * 0.4 * Math.exp(-t * 1.2); return t < 2.5 || ((obj.rotation.z = r0), false); });
+  const p = (obj.userData.pivot as THREE.Object3D | undefined) ?? obj;
+  const r0 = p.rotation.x;
+  animate((t) => { p.rotation.x = r0 + Math.sin(t * 13) * 0.22 * Math.exp(-t * 1.4); return t < 2.2 || ((p.rotation.x = r0), false); });
 }
 function spin(obj: THREE.Object3D) {
   animate((t, dt) => { obj.rotation.y += dt * 14 * Math.exp(-t * 0.9); return t < 4.5; });
