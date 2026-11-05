@@ -302,32 +302,85 @@ export function buildProps({ scene, mat, shadowed, pickable, anchor }: PropsCtx)
   hand.name = 'mano';
   add(hand, 'mano');
 
-  /* Visore: pulito come un prodotto fotografato. Corpo bianco morbido, frontale in vetro nero lucido
-     con cornice in alluminio, fascia in tessuto dietro */
+  /* Visori: come nella foto sono due, uno sopra l'altro (forme generiche, senza marchi).
+     Sotto un visore bianco opaco con i bracci rigidi; sopra, appoggiato inclinato, un visore
+     con il frontale in vetro nero curvo, gli attacchi bianchi e la fascia in maglia a coste */
   const headset = new THREE.Group();
-  const shell = new THREE.Mesh(new RoundedBoxGeometry(2.3, 1.2, 1.05, 8, 0.48), mat(0xeeeeec, 0.5));
-  shell.position.y = 0.65;
-  // maschera a "pillola" orizzontale schiacciata: la forma vera degli occhiali di un visore
-  const pill = (r: number, len: number) => new THREE.CapsuleGeometry(r, len, 8, 32);
-  const frameRing = new THREE.Mesh(pill(0.42, 1.36), mat(0xc9ccd0, 0.25, { metalness: 0.9 }));
-  frameRing.rotation.z = Math.PI / 2;
-  frameRing.scale.set(1, 1, 0.3);
-  frameRing.position.set(0, 0.74, 0.46);
-  // vetro a maschera: basso e molto arrotondato, con riflessi forti
-  const glass = new THREE.Mesh(pill(0.38, 1.34),
+  const whitePlastic = mat(0xecebe8, 0.55);
+  // visore bianco
+  const quest = new THREE.Group();
+  const qBody = new THREE.Mesh(new RoundedBoxGeometry(2.0, 1.05, 1.0, 6, 0.38), whitePlastic);
+  qBody.position.set(0, 0.53, -0.05);
+  const cushion = new THREE.Mesh(new RoundedBoxGeometry(1.8, 0.82, 0.36, 4, 0.14), mat(0x1d1d1f, 0.9));
+  cushion.position.set(0, 0.52, -0.6);
+  quest.add(qBody, cushion);
+  for (const sx of [-0.78, 0.78]) {
+    const dot = new THREE.Mesh(new THREE.CircleGeometry(0.035, 16), mat(0x222222, 0.4));
+    dot.position.set(sx, 0.78, 0.455);
+    quest.add(dot);
+  }
+  for (const side of [-1, 1]) {
+    const arm = new THREE.Mesh(new RoundedBoxGeometry(0.1, 0.34, 1.05, 3, 0.05), whitePlastic);
+    arm.position.set(side * 0.98, 0.55, -0.85);
+    arm.rotation.set(-0.5, side * 0.1, 0); // il braccio rigido scende verso il retro
+    quest.add(arm);
+  }
+
+  // visore con il frontale in vetro, appoggiato sopra e inclinato all'indietro
+  const glassSet = new THREE.Group();
+  // maschera: profilo dagli angoli molto arrotondati, bordi a cuscino e curvata ai lati per avvolgere il viso
+  const goggle = (w: number, h: number, r: number, depth: number, bevel: number, wrap: number) => {
+    const sh = new THREE.Shape();
+    const x0 = -w / 2, y0 = -h / 2;
+    sh.moveTo(x0 + r, y0);
+    sh.lineTo(-x0 - r, y0); sh.quadraticCurveTo(-x0, y0, -x0, y0 + r);
+    sh.lineTo(-x0, -y0 - r); sh.quadraticCurveTo(-x0, -y0, -x0 - r, -y0);
+    sh.lineTo(x0 + r, -y0); sh.quadraticCurveTo(x0, -y0, x0, -y0 - r);
+    sh.lineTo(x0, y0 + r); sh.quadraticCurveTo(x0, y0, x0 + r, y0);
+    const g = new THREE.ExtrudeGeometry(sh, { depth, bevelEnabled: true, bevelThickness: bevel, bevelSize: bevel * 0.8, bevelSegments: 6, curveSegments: 16 });
+    g.translate(0, 0, -depth / 2);
+    const pos = g.attributes.position as THREE.BufferAttribute;
+    for (let i = 0; i < pos.count; i++) { const x = pos.getX(i) / (w / 2); pos.setZ(i, pos.getZ(i) - wrap * x * x); }
+    g.computeVertexNormals();
+    return g;
+  };
+  const seal = new THREE.Mesh(goggle(1.7, 0.7, 0.3, 0.3, 0.08, 0.22), mat(0xe1e2e0, 0.7));
+  seal.position.z = -0.26;
+  const frameRing = new THREE.Mesh(goggle(1.9, 0.86, 0.38, 0.06, 0.08, 0.26), mat(0xd5d7da, 0.25, { metalness: 0.6 }));
+  const glass = new THREE.Mesh(goggle(1.84, 0.8, 0.36, 0.06, 0.12, 0.26),
     new THREE.MeshPhysicalMaterial({ color: 0x0a0b0d, roughness: 0.04, metalness: 0.3, clearcoat: 1, clearcoatRoughness: 0.03, envMapIntensity: 3 }));
-  glass.rotation.z = Math.PI / 2;
-  glass.scale.set(1, 1, 0.34);
-  glass.position.set(0, 0.74, 0.52);
-  const strap = new THREE.Mesh(new THREE.TorusGeometry(1.0, 0.13, 12, 40, Math.PI),
-    new THREE.MeshPhysicalMaterial({ color: 0xdcdcd8, roughness: 0.95, sheen: 1, sheenRoughness: 0.6, sheenColor: new THREE.Color(0xffffff) }));
-  strap.rotation.set(-Math.PI / 2, 0, 0);
-  strap.position.set(0, 0.68, -0.35);
-  strap.scale.set(1.05, 1.1, 1);
-  headset.add(shell, frameRing, glass, strap);
-  headset.position.set(5.8, 0, -1.95);
-  headset.scale.setScalar(1.1);
-  headset.rotation.y = 0.35; // di tre quarti, per mostrare il volume
+  glass.position.z = 0.07;
+  glassSet.add(seal, frameRing, glass);
+  for (const side of [-1, 1]) {
+    const band = new THREE.Mesh(new RoundedBoxGeometry(0.1, 0.24, 0.7, 3, 0.04), whitePlastic);
+    band.position.set(side * 0.93, 0, -0.5);
+    const button = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.13, 0.08, 24), whitePlastic);
+    button.rotation.z = Math.PI / 2;
+    button.position.set(side * 0.99, 0, -0.32);
+    glassSet.add(band, button);
+  }
+  // fascia in maglia a coste che ricade dietro
+  const knit = canvasTexture(256, 32, (c) => {
+    c.fillStyle = '#8c8f93'; c.fillRect(0, 0, 256, 32);
+    c.fillStyle = '#5f6266';
+    for (let x = 0; x < 256; x += 16) c.fillRect(x, 0, 7, 32);
+  }, 6);
+  knit.wrapS = THREE.RepeatWrapping;
+  knit.repeat.set(16, 1);
+  const knitBand = new THREE.Mesh(new THREE.TorusGeometry(0.8, 0.12, 10, 48, Math.PI),
+    new THREE.MeshPhysicalMaterial({ map: knit, roughness: 0.95, sheen: 0.6, sheenColor: new THREE.Color(0xffffff) }));
+  knitBand.rotation.x = -Math.PI / 2;
+  knitBand.position.z = -0.7;
+  knitBand.scale.set(1.12, 0.62, 1);
+  glassSet.add(knitBand);
+  glassSet.position.set(0.05, 1.38, 0.0); // appoggiato sul visore bianco
+  glassSet.scale.setScalar(0.85);
+  glassSet.rotation.set(-0.62, -0.3, 0.05);
+
+  headset.add(quest, glassSet);
+  headset.position.set(6.3, 0, -1.4);
+  headset.scale.setScalar(1.25);
+  headset.rotation.y = 0.32; // di tre quarti, con il frontale verso destra come nella foto
   headset.name = 'visore';
   add(headset, 'visore');
   anchor(headset, 'visore', 1.1, 2.0, 0.4);
@@ -335,8 +388,8 @@ export function buildProps({ scene, mat, shadowed, pickable, anchor }: PropsCtx)
   const headsetEye = () => {
     headset.updateMatrixWorld(true);
     return {
-      pos: new THREE.Vector3(0, 1.6, 1.25).applyMatrix4(headset.matrixWorld),
-      look: new THREE.Vector3(0, 1.55, 0).applyMatrix4(headset.matrixWorld),
+      pos: new THREE.Vector3(0, 1.75, 1.3).applyMatrix4(headset.matrixWorld),
+      look: new THREE.Vector3(0, 1.45, 0).applyMatrix4(headset.matrixWorld),
     };
   };
 
@@ -344,7 +397,7 @@ export function buildProps({ scene, mat, shadowed, pickable, anchor }: PropsCtx)
   const coaster = new THREE.Mesh(new THREE.CylinderGeometry(0.62, 0.62, 0.06, 48), [
     mat(0x111111, 0.4), new THREE.MeshStandardMaterial({ map: coasterTexture(), roughness: 0.35 }), mat(0x111111, 0.4),
   ]);
-  coaster.position.set(4.87, 0.03, -0.95);
+  coaster.position.set(4.55, 0.03, -0.55); // davanti al visore, come nella foto
   coaster.name = 'vinile';
   add(coaster, 'vinile');
   anchor(coaster, 'vinile', 0, 0.17, 0);
