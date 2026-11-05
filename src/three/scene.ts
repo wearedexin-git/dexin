@@ -5,6 +5,7 @@
 
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
+import { RectAreaLightUniformsLib } from 'three/examples/jsm/lights/RectAreaLightUniformsLib.js';
 import { buildProps, type Props } from './props';
 
 export type LightId = 'red' | 'yellow' | 'green';
@@ -46,11 +47,32 @@ export const PALETTE = {
 
 /* ---------- Texture disegnate su canvas ---------- */
 
-export function canvasTexture(w: number, h: number, draw: (c: CanvasRenderingContext2D) => void) {
+/** grana di carta/cartone: rumore fine + leggere macchie, perché le superfici stampate non sembrino vettoriali */
+function paperGrain(c: CanvasRenderingContext2D, w: number, h: number, amount: number) {
+  const img = c.getImageData(0, 0, w, h);
+  const d = img.data;
+  for (let i = 0; i < d.length; i += 4) {
+    const n = (Math.random() - 0.5) * amount;
+    d[i] += n; d[i + 1] += n; d[i + 2] += n;
+  }
+  c.putImageData(img, 0, 0);
+  // ombreggiatura irregolare molto leggera (luce non perfettamente uniforme sulla stampa)
+  for (let k = 0; k < 6; k++) {
+    const g = c.createRadialGradient(Math.random() * w, Math.random() * h, 0, Math.random() * w, Math.random() * h, Math.max(w, h) * 0.6);
+    g.addColorStop(0, 'rgba(120,110,95,0.035)');
+    g.addColorStop(1, 'rgba(120,110,95,0)');
+    c.fillStyle = g;
+    c.fillRect(0, 0, w, h);
+  }
+}
+
+export function canvasTexture(w: number, h: number, draw: (c: CanvasRenderingContext2D) => void, grain = 14) {
   const canvas = document.createElement('canvas');
   canvas.width = w;
   canvas.height = h;
-  draw(canvas.getContext('2d')!);
+  const ctx = canvas.getContext('2d', { willReadFrequently: grain > 0 })!;
+  draw(ctx);
+  if (grain > 0) paperGrain(ctx, w, h, grain);
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.anisotropy = 8;
@@ -134,6 +156,22 @@ function whiteboardTexture() {
   });
 }
 
+function woodTexture() {
+  return canvasTexture(256, 512, (c) => {
+    c.fillStyle = '#d8b585';
+    c.fillRect(0, 0, 256, 512);
+    for (let i = 0; i < 60; i++) {
+      const x = Math.random() * 256;
+      c.strokeStyle = `rgba(${140 + Math.random() * 30},${100 + Math.random() * 20},60,${0.12 + Math.random() * 0.18})`;
+      c.lineWidth = 0.6 + Math.random() * 2.2;
+      c.beginPath();
+      c.moveTo(x, 0);
+      for (let y = 0; y <= 512; y += 32) c.lineTo(x + Math.sin(y * 0.02 + i) * 3, y);
+      c.stroke();
+    }
+  }, 10);
+}
+
 function notebookTexture() {
   return canvasTexture(512, 700, (c) => {
     c.fillStyle = '#1d2c4c';
@@ -171,6 +209,12 @@ export function buildScene(): SceneParts {
   };
 
   /* Luci: morbide, da ufficio luminoso */
+  // la finestra a destra (come nella foto): una luce ad area morbida che sfuma su parete e oggetti
+  RectAreaLightUniformsLib.init();
+  const windowLight = new THREE.RectAreaLight(0xf3f6ff, 3.2, 7, 12);
+  windowLight.position.set(23, 6.5, -0.6);
+  windowLight.lookAt(8, 2.5, -1.8);
+  scene.add(windowLight);
   // la luce ambiente ora arriva soprattutto dalla mappa d'ambiente (main.ts); l'emisferica resta come riempimento
   scene.add(new THREE.HemisphereLight(0xffffff, 0xd9d4cc, 0.25));
   // luce principale dall'alto, davanti a sinistra (come nella foto: le ombre cadono sulla parete a destra)
@@ -220,23 +264,31 @@ export function buildScene(): SceneParts {
     cabinet.add(k);
   }
 
-  /* Bicchiere generico (corpo + bordo arrotolato + interno chiaro) */
+  // profilo del bicchiere di plastica: tronco di cono con tre nervature e il bordo arrotolato
+  const cupProfile = (height: number) => {
+    const pts: THREE.Vector2[] = [];
+    const r = (t: number) => CUP.bottom + (CUP.top - CUP.bottom) * t;
+    const at = (t: number, dr = 0) => pts.push(new THREE.Vector2(r(t) + dr, t * height));
+    at(0); at(0.015);
+    for (const t of [0.2, 0.38, 0.56]) { at(t - 0.012); at(t, 0.016); at(t + 0.035, 0.016); at(t + 0.047); }
+    at(0.86); at(0.9, 0.012); at(1, 0.012);
+    return new THREE.LatheGeometry(pts, 56);
+  };
+  const plastic = (color: number, side: THREE.Side) =>
+    new THREE.MeshPhysicalMaterial({ color, roughness: 0.32, clearcoat: 0.7, clearcoatRoughness: 0.2, side });
   const makeCup = (color: number, height = CUP.height) => {
     const g = new THREE.Group();
-    const body = new THREE.Mesh(
-      new THREE.CylinderGeometry(CUP.top, CUP.bottom, height, 40, 1, true),
-      mat(color, 0.35, { side: THREE.DoubleSide }),
-    );
-    body.position.y = height / 2;
-    const inside = new THREE.Mesh(new THREE.CircleGeometry(CUP.top * 0.92, 40), mat(0xf6d6dc, 0.5));
-    inside.rotation.x = -Math.PI / 2;
-    inside.position.y = height * 0.82;
-    const lip = new THREE.Mesh(new THREE.TorusGeometry(CUP.top, 0.035, 10, 48), mat(0xffffff, 0.3));
+    const geo = cupProfile(height);
+    // fuori colorato, dentro bianco come i bicchieri veri
+    const outer = new THREE.Mesh(geo, plastic(color, THREE.FrontSide));
+    const inner = new THREE.Mesh(geo, plastic(0xf7f3f1, THREE.BackSide));
+    const lip = new THREE.Mesh(new THREE.TorusGeometry(CUP.top + 0.012, 0.034, 10, 56), plastic(0xffffff, THREE.FrontSide));
     lip.rotation.x = Math.PI / 2;
     lip.position.y = height;
-    const base = new THREE.Mesh(new THREE.CircleGeometry(CUP.bottom, 32), mat(color, 0.4));
-    base.rotation.x = Math.PI / 2;
-    g.add(body, inside, lip, base);
+    const base = new THREE.Mesh(new THREE.CircleGeometry(CUP.bottom, 32), plastic(color, THREE.DoubleSide));
+    base.rotation.x = -Math.PI / 2;
+    base.position.y = 0.002;
+    g.add(outer, inner, lip, base);
     return shadowed(g);
   };
 
@@ -268,7 +320,7 @@ export function buildScene(): SceneParts {
   const balls = new THREE.Group();
   balls.name = 'palline';
   scene.add(balls);
-  const ballMat = mat(PALETTE.orange, 0.45);
+  const ballMat = mat(PALETTE.orange, 0.62); // le palline da ping pong sono opache
   const ballGeo = new THREE.SphereGeometry(0.2, 24, 16);
   [[-2.35, 0.95], [-2.0, 1.35], [-1.7, 0.9], [-2.3, 1.65], [-1.65, 1.6], [-2.6, 1.3], [-1.95, 1.95]].forEach(([x, z]) => {
     const b = shadowed(new THREE.Mesh(ballGeo, ballMat));
@@ -278,7 +330,7 @@ export function buildScene(): SceneParts {
   });
 
   /* Scatola della pizza appoggiata alla parete */
-  const boxMats = [mat(0xf2f2f2, 0.8), mat(0xf2f2f2, 0.8), mat(0xffffff, 0.8), mat(0xf2f2f2, 0.8),
+  const boxMats = [mat(0xe9e5dc, 0.9), mat(0xe9e5dc, 0.9), mat(0xf1eee8, 0.9), mat(0xe2ddd3, 0.9),
     new THREE.MeshStandardMaterial({ map: pizzaBoxTexture(), roughness: 0.85 }), mat(0xf2f2f2, 0.8)];
   const pizza = shadowed(new THREE.Mesh(new THREE.BoxGeometry(3.2, 3.2, 0.42), boxMats));
   pizza.position.set(-5.28, 1.98, -1.26);
@@ -291,7 +343,7 @@ export function buildScene(): SceneParts {
 
   /* Semaforo */
   const tl = new THREE.Group();
-  const yellow = mat(PALETTE.yellow, 0.35);
+  const yellow = new THREE.MeshPhysicalMaterial({ color: PALETTE.yellow, roughness: 0.38, clearcoat: 0.45, clearcoatRoughness: 0.3 });
   const base = new THREE.Mesh(new THREE.CylinderGeometry(0.6, 0.66, 0.24, 40), yellow);
   base.position.y = 0.12;
   const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 1.7, 16), yellow);
@@ -346,8 +398,8 @@ export function buildScene(): SceneParts {
 
   /* Lavagna settimanale */
   const wb = new THREE.Group();
-  const frame = new THREE.Mesh(new THREE.BoxGeometry(2.5, 3.3, 0.14), mat(PALETTE.wood, 0.7));
-  const board = new THREE.Mesh(new THREE.PlaneGeometry(2.2, 3.0), new THREE.MeshStandardMaterial({ map: whiteboardTexture(), roughness: 0.2 }));
+  const frame = new THREE.Mesh(new THREE.BoxGeometry(2.5, 3.3, 0.14), new THREE.MeshStandardMaterial({ map: woodTexture(), roughness: 0.75 }));
+  const board = new THREE.Mesh(new THREE.PlaneGeometry(2.2, 3.0), new THREE.MeshPhysicalMaterial({ map: whiteboardTexture(), roughness: 0.3, clearcoat: 1, clearcoatRoughness: 0.08 }));
   board.position.z = 0.075;
   const marker = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.9, 12), mat(0x111111, 0.4));
   marker.rotation.z = Math.PI / 2;

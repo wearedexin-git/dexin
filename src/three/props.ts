@@ -100,7 +100,7 @@ function plaqueTexture() {
     letters.forEach((l, i) => c.fillText(l, 70 + i * 93, 92));
     const dots = ['#e23a2e', '#f2c230', '#2346c8', '#e23a2e'];
     dots.forEach((d, i) => { c.fillStyle = d; c.beginPath(); c.arc(116 + i * 93, 70, 7, 0, Math.PI * 2); c.fill(); });
-  });
+  }, 0); // targhetta del divano: invariata
 }
 
 const BOOKS: [string, string, string, string][] = [
@@ -182,32 +182,32 @@ export function buildProps({ scene, mat, shadowed, pickable, anchor }: PropsCtx)
   hand.name = 'mano';
   add(hand, 'mano');
 
-  /* Visore: vetro curvo scuro con cornice in alluminio e fascia in tessuto, appoggiato su una base bianca */
+  /* Visore: pulito come un prodotto fotografato. Corpo bianco morbido, frontale in vetro nero lucido
+     con cornice in alluminio, fascia in tessuto dietro */
   const headset = new THREE.Group();
-  const base = new THREE.Mesh(new RoundedBoxGeometry(2.2, 1.15, 1.25, 6, 0.45), mat(0xf1f1ef, 0.55));
-  base.position.y = 0.6;
-  const baseFace = new THREE.Mesh(new RoundedBoxGeometry(1.7, 0.7, 0.08, 4, 0.04), mat(0xe8e8e6, 0.6));
-  baseFace.position.set(0, 0.6, 0.62);
-  // vetro: una calotta di sfera schiacciata, così la curva è quella di un visore vero
-  const curve = (r: number) => new THREE.SphereGeometry(r, 48, 16, Math.PI / 2 - 0.85, 1.7, Math.PI / 2 - 0.4, 0.8);
-  const glass = new THREE.Mesh(curve(1.25), mat(0x0d0f12, 0.04, { metalness: 0.35, side: THREE.DoubleSide }));
-  const rim = new THREE.Mesh(curve(1.29), mat(0xcfd1d4, 0.28, { metalness: 0.85, side: THREE.DoubleSide }));
-  const vp = new THREE.Group();
-  vp.add(rim, glass);
-  glass.scale.set(1, 1, 0.5);
-  rim.scale.set(1.02, 1.08, 0.46);
-  rim.position.z = -0.05;
-  vp.position.set(0, 1.55, -0.25);
-  vp.rotation.x = -0.12;
-  // fascia morbida dietro il vetro
-  const strap = new THREE.Mesh(new THREE.TorusGeometry(1.05, 0.16, 12, 40, Math.PI), mat(0xe9e9e6, 0.95));
-  strap.rotation.set(-Math.PI / 2, 0, 0); // l'arco va dietro il vetro
-  strap.position.set(0, 1.5, -0.3);
-  strap.scale.set(1, 0.75, 1);
-  headset.add(base, baseFace, vp, strap);
+  const shell = new THREE.Mesh(new RoundedBoxGeometry(2.3, 1.2, 1.05, 8, 0.48), mat(0xeeeeec, 0.5));
+  shell.position.y = 0.65;
+  // maschera a "pillola" orizzontale schiacciata: la forma vera degli occhiali di un visore
+  const pill = (r: number, len: number) => new THREE.CapsuleGeometry(r, len, 8, 32);
+  const frameRing = new THREE.Mesh(pill(0.42, 1.36), mat(0xc9ccd0, 0.25, { metalness: 0.9 }));
+  frameRing.rotation.z = Math.PI / 2;
+  frameRing.scale.set(1, 1, 0.3);
+  frameRing.position.set(0, 0.74, 0.46);
+  // vetro a maschera: basso e molto arrotondato, con riflessi forti
+  const glass = new THREE.Mesh(pill(0.38, 1.34),
+    new THREE.MeshPhysicalMaterial({ color: 0x0a0b0d, roughness: 0.04, metalness: 0.3, clearcoat: 1, clearcoatRoughness: 0.03, envMapIntensity: 3 }));
+  glass.rotation.z = Math.PI / 2;
+  glass.scale.set(1, 1, 0.34);
+  glass.position.set(0, 0.74, 0.52);
+  const strap = new THREE.Mesh(new THREE.TorusGeometry(1.0, 0.13, 12, 40, Math.PI),
+    new THREE.MeshPhysicalMaterial({ color: 0xdcdcd8, roughness: 0.95, sheen: 1, sheenRoughness: 0.6, sheenColor: new THREE.Color(0xffffff) }));
+  strap.rotation.set(-Math.PI / 2, 0, 0);
+  strap.position.set(0, 0.68, -0.35);
+  strap.scale.set(1.05, 1.1, 1);
+  headset.add(shell, frameRing, glass, strap);
   headset.position.set(5.8, 0, -1.95);
   headset.scale.setScalar(1.1);
-  headset.rotation.y = -0.15;
+  headset.rotation.y = 0.35; // di tre quarti, per mostrare il volume
   headset.name = 'visore';
   add(headset, 'visore');
   anchor(headset, 'visore', 1.1, 2.0, 0.4);
@@ -355,24 +355,36 @@ export function buildProps({ scene, mat, shadowed, pickable, anchor }: PropsCtx)
 
   /* Alieno gonfiabile dietro ai libri (easter egg) */
   const alien = new THREE.Group();
-  const vinyl = mat(0x22b33a, 0.18, { metalness: 0.05 });
-  const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.8, 1.9, 8, 24), vinyl);
-  body.position.y = 2.0;
-  const head = new THREE.Mesh(new THREE.SphereGeometry(1.05, 32, 24), vinyl);
-  head.scale.set(1, 1.15, 0.95);
-  head.position.y = 4.35;
-  const eyeMat = mat(0x0c0c0c, 0.08, { metalness: 0.3 });
+  // vinile gonfiabile: verde lucido con il riflesso "bagnato" della plastica
+  const vinyl = new THREE.MeshPhysicalMaterial({ color: 0x19a83a, roughness: 0.2, clearcoat: 1, clearcoatRoughness: 0.12, sheen: 0.3, sheenColor: new THREE.Color(0x9cffb0) });
+  const lathe = (pts: [number, number][], seg = 40) => new THREE.LatheGeometry(pts.map(([x, y]) => new THREE.Vector2(x, y)), seg);
+  // corpo a pera, collo stretto, testa a uovo rovesciato (larga sopra, mento sottile)
+  const body = new THREE.Mesh(lathe([[0, 0], [0.5, 0.04], [0.74, 0.35], [0.82, 1.1], [0.74, 1.9], [0.5, 2.55], [0.3, 2.9], [0.24, 3.1], [0, 3.15]]), vinyl);
+  const head = new THREE.Mesh(lathe([[0, -0.95], [0.32, -0.88], [0.66, -0.55], [0.92, -0.05], [1.04, 0.42], [0.98, 0.85], [0.7, 1.15], [0.36, 1.27], [0, 1.3]]), vinyl);
+  head.position.y = 3.95;
+  head.scale.z = 0.92;
+  const eyeMat = new THREE.MeshPhysicalMaterial({ color: 0x050505, roughness: 0.05, clearcoat: 1 });
   for (const s of [-1, 1]) {
-    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.34, 24, 16), eyeMat);
-    eye.scale.set(1.3, 0.7, 0.5);
-    eye.position.set(s * 0.42, 4.45, 0.82);
-    eye.rotation.z = s * -0.35;
-    const arm = new THREE.Mesh(new THREE.CapsuleGeometry(0.26, 1.5, 6, 16), vinyl);
-    arm.position.set(s * 1.05, 2.4, 0.15);
-    arm.rotation.z = s * 0.35;
-    alien.add(eye, arm);
+    // occhi a mandorla, inclinati verso il centro
+    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.34, 32, 16), eyeMat);
+    eye.scale.set(1.35, 0.62, 0.42);
+    eye.position.set(s * 0.43, 4.12, 0.78);
+    eye.rotation.set(0, s * 0.35, s * -0.42);
+    // braccia affusolate che pendono lungo il corpo, con una manina tonda
+    const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.27, 1.7, 20), vinyl);
+    arm.position.set(s * 0.98, 2.15, 0.1);
+    arm.rotation.z = s * 0.28;
+    const hand = new THREE.Mesh(new THREE.SphereGeometry(0.22, 20, 14), vinyl);
+    hand.position.set(s * 1.2, 1.3, 0.14);
+    // gambe corte e tozze
+    const leg = new THREE.Mesh(new THREE.CapsuleGeometry(0.26, 0.45, 6, 16), vinyl);
+    leg.position.set(s * 0.32, 0.3, 0.05);
+    alien.add(eye, arm, hand, leg);
   }
-  alien.add(body, head);
+  const mouth = new THREE.Mesh(new THREE.TorusGeometry(0.16, 0.025, 8, 24, Math.PI * 0.7), mat(0x0d5a1e, 0.4));
+  mouth.position.set(0, 3.55, 0.8);
+  mouth.rotation.set(0.2, 0, Math.PI + Math.PI * 0.15);
+  alien.add(body, head, mouth);
   // gonfiabile: più sottile in profondità, sta tra i libri e la parete
   alien.position.set(12.85, 0, -2.0);
   alien.scale.set(1.35, 1.35, 0.7);

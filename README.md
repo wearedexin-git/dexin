@@ -80,10 +80,11 @@ Collezionabili (6): alieno, omino rosso, mano verde, luce verde, beer pong vinto
 
 Numeri: ~153 KB di JavaScript (gzip, Three.js incluso) + ~90 KB di texture fotografiche, ~1,4 ms per fotogramma su Mac.
 
-### Allineamento alla foto
-La vista d'insieme usa la stessa camera della foto IMG_6041 (calibrata sui bordi del mobile: obiettivo reale, ~38° in verticale a 16:9).
-Le posizioni degli oggetti sono state ricavate proiettando sulla scena il punto d'appoggio di ogni oggetto nella foto.
-Strumenti di calibrazione (solo in sviluppo, da console): `__d3.ref(0.5)` sovrappone la foto, `__d3.project(x, y)` converte un pixel
-della foto in un punto sul piano del mobile, `__d3.obj('nome')` restituisce un oggetto da spostare.
-Texture dalle foto in `public/tex/`: poster raddrizzati (IMG_6041) e lenti del semaforo (IMG_6065).
-In sviluppo `window.__d3` permette di avanzare la simulazione, cambiare zona e misurare il rendering dai test.
+### Direzione visiva
+Riferimento visivo: la foto dell'ufficio IMG_6041 ("0_start"), cioè parete bianca, poster appesi, mobile bianco, stessa inquadratura 3:2.
+Riferimento per costruzione e animazione degli oggetti: pradiplabs.dev (forme procedurali, materiali puliti, ingresso animato).
+All'apertura si vedono mobile, parete e poster; gli oggetti arrivano uno alla volta da sinistra a destra (`src/three/intro.ts`:
+attesa 0,3 s, un oggetto ogni 0,11 s, 0,7 s ciascuno, discesa + rimbalzo dalla base, ombra che compare all'atterraggio).
+Niente etichette né testi sulla scena; i clic si attivano a ingresso finito. Occlusione ambientale in `src/three/post.ts` (solo desktop).
+Le posizioni degli oggetti vengono dalla calibrazione sulla foto (strumenti `__d3.ref/project/obj` in sviluppo,
+`__d3.replayIntro()` rilancia l'ingresso).

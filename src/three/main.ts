@@ -4,11 +4,15 @@ import { buildScene, type LightId } from './scene';
 import { BeerPong, GAME_VIEW } from './game';
 import { DEFAULT_DIR, instant, LABELS, objectZone, zones, type Zone, type ZoneId } from './zones';
 import { collectibles, INFO, METODO, QUIZ } from './content';
+import { createPost } from './post';
+import { createIntro } from './intro';
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const canvas = $<HTMLCanvasElement>('gl');
 const labelsEl = $('labels');
 const hint = $('hint');
+hint.hidden = true;
+labelsEl.hidden = true; // etichette disattivate: l'interattività si scopre col passaggio del mouse
 const backBtn = $<HTMLButtonElement>('back');
 const menu = $('menu');
 const menuBtn = $<HTMLButtonElement>('menu-btn');
@@ -22,7 +26,7 @@ const portrait = () => innerWidth < innerHeight;
 /* ---------- Renderer: qualità piena, ma solo quando serve ---------- */
 
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: devicePixelRatio < 2, powerPreference: 'high-performance' });
-renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5)); // con l'antialiasing 1,5× è indistinguibile da 2×, e costa la metà
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFShadowMap; // in questa versione di three è già filtrata (morbida)
 renderer.toneMapping = THREE.NeutralToneMapping; // colori fedeli, bianchi puliti
@@ -62,14 +66,17 @@ for (const [name, w, d, dx = 0, dz = 0] of CONTACT) {
   const o = scene.getObjectByName(name);
   if (!o) continue;
   const k = o.scale.x;
-  const blob = new THREE.Mesh(new THREE.PlaneGeometry(w * k, d * k), blobMat);
+  const blob = new THREE.Mesh(new THREE.PlaneGeometry(w * k, d * k), blobMat.clone());
   blob.rotation.set(-Math.PI / 2, 0, o.rotation.y); // sempre steso sul piano, girato come l'oggetto
   blob.position.set(o.position.x + dx * k, 0.006, o.position.z + dz * k);
   blob.renderOrder = -1;
   o.userData.blob = blob;
   scene.add(blob);
 }
+
 const camera = new THREE.PerspectiveCamera(30, 1, 0.1, 150);
+const post = createPost(renderer, scene, camera);
+const draw = () => post.render();
 
 /* ---------- Stato ---------- */
 
@@ -87,9 +94,11 @@ function poseFor(z: Zone): Pose {
   const aspect = innerWidth / innerHeight;
   const vertical = aspect < 1;
   if (!vertical && z.photo) {
-    // stessa inquadratura della foto: si conserva il campo orizzontale del 16:9, senza mai stringere in verticale
-    const h = Math.tan(THREE.MathUtils.degToRad(z.photo.vfov / 2)) * (16 / 9);
-    const fov = Math.max(z.photo.vfov, THREE.MathUtils.radToDeg(2 * Math.atan(h / aspect)));
+    // stessa inquadratura della foto intera (3:2, come lo scatto originale): deve starci tutta, su qualunque schermo.
+    // La calibrazione è fatta sul ritaglio 16:9, che ha lo stesso campo orizzontale della foto intera.
+    const h = Math.tan(THREE.MathUtils.degToRad(z.photo.vfov / 2)) * (16 / 9); // tangente del semi-campo orizzontale
+    const full = THREE.MathUtils.radToDeg(2 * Math.atan(h / 1.5)); // campo verticale della foto 3:2
+    const fov = Math.max(full, THREE.MathUtils.radToDeg(2 * Math.atan(h / aspect)));
     return { pos: z.photo.pos.clone(), look: z.photo.look.clone(), fov };
   }
   const fov = vertical ? 42 : 30;
@@ -125,6 +134,7 @@ function snapTo(p: Pose) { rig.pos.copy(p.pos); rig.look.copy(p.look); setFov(p.
 
 function resize() {
   renderer.setSize(innerWidth, innerHeight, false);
+  post.setSize(innerWidth, innerHeight);
   camera.aspect = innerWidth / innerHeight;
   camera.updateProjectionMatrix();
   if ((mode === 'hub' || mode === 'zone') && !rig.tween) snapTo(poseFor(zone));
@@ -154,7 +164,7 @@ function frame(now: number) {
   const dt = Math.min(0.05, (now - last) / 1000);
   last = now;
   const busy = tick(dt);
-  renderer.render(scene, camera);
+  draw();
   placeLabels();
   if (busy || now < awakeUntil) requestAnimationFrame(frame);
   else running = false;
@@ -197,6 +207,7 @@ function tick(dt: number) {
   for (const a of anims) { if (a(dt)) busy = true; else anims.delete(a); }
   busy = updateLenses(dt) || busy;
   busy = updateHover(dt) || busy;
+  busy = entrance.update(dt) || busy;
   busy = game.update(dt) || busy;
   return busy;
 }
@@ -213,14 +224,16 @@ function goZone(id: ZoneId) {
   hint.classList.add('is-off');
   backBtn.hidden = id === 'hub';
   document.title = id === 'hub' ? 'Dexin — UXE & comunicazione' : `${z.title} — Dexin`;
-  history.replaceState(null, '', id === 'hub' ? location.pathname : `#${id}`);
+  history.replaceState(null, '', location.pathname + location.search + (id === 'hub' ? '' : `#${id}`));
   flyTo(poseFor(z), id === 'hub' ? 1.4 : 1.2);
 }
 
 /* ---------- Semaforo: lenti che si accendono ---------- */
 
 const lensLevel: Record<LightId, number> = { red: 0, yellow: 0, green: 0 };
-const lensTarget: Record<LightId, number> = { red: 0, yellow: 0, green: 0 };
+// a riposo le lenti sono spente, come nella foto
+const IDLE: Record<LightId, number> = { red: 0, yellow: 0, green: 0 };
+const lensTarget: Record<LightId, number> = { ...IDLE };
 const LENS_COLOR: Record<LightId, number> = { red: 0xff3b30, yellow: 0xffb800, green: 0x2ee66b };
 let hovered: string | null = null;
 
@@ -243,7 +256,7 @@ function updateLenses(dt: number) {
 function flash(id: LightId, hold = 1400) {
   lensTarget[id] = 2.2;
   wake();
-  if (hold > 0) setTimeout(() => { lensTarget[id] = 0; wake(); }, hold);
+  if (hold > 0) setTimeout(() => { lensTarget[id] = IDLE[id]; wake(); }, hold);
 }
 
 /* ---------- Puntamento, hover e trascinamento ---------- */
@@ -276,6 +289,7 @@ function setHovered(id: string | null) {
 // gli oggetti sotto il mouse si sollevano appena
 function updateHover(dt: number) {
   let busy = false;
+  if (!entrance.done) return false;
   for (const id of LIFTABLE) {
     const obj = rootOf(id);
     if (!obj) continue;
@@ -298,6 +312,7 @@ canvas.addEventListener('pointerdown', (e) => {
 addEventListener('pointerup', () => { setTimeout(() => (drag = null)); });
 
 canvas.addEventListener('pointermove', (e) => {
+  if (!entrance.done) return;
   if (mode !== 'hub' && mode !== 'zone') return;
   if (drag && portrait() && zone.panPortrait) {
     const dx = e.clientX - drag.x;
@@ -318,6 +333,7 @@ canvas.addEventListener('pointermove', (e) => {
 });
 canvas.addEventListener('pointerleave', () => setHovered(null));
 canvas.addEventListener('click', (e) => {
+  if (!entrance.done) return;
   if (mode !== 'hub' && mode !== 'zone') return;
   if (drag?.moved) return;
   const id = pick(e);
@@ -346,6 +362,7 @@ const labelEls = [
 
 const v3 = new THREE.Vector3();
 function placeLabels() {
+  if (labelsEl.hidden) return;
   const active = !rig.tween && (mode === 'hub' || mode === 'zone');
   labelsEl.classList.toggle('is-off', !active);
   const narrow = innerWidth < 600;
@@ -521,7 +538,7 @@ function exitGame() {
   if (mode !== 'game') return;
   game.stop();
   clearLane(false);
-  lensTarget.yellow = 0;
+  lensTarget.yellow = IDLE.yellow;
   $('game-bar').hidden = true;
   $('game-tip').hidden = true;
   mode = 'zone';
@@ -655,33 +672,42 @@ addEventListener('keydown', (e) => {
 addEventListener('resize', resize);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) wake(); });
 
+/* ---------- Ingresso degli oggetti ---------- */
+
+const ARRIVALS = ['pizza', 'blu', 'pila', 'semaforo', 'lavagna', 'quaderno', 'mano', 'vinile', 'visore', 'divano', 'omino', 'libri', 'alieno'];
+const entrance = createIntro(
+  [...ARRIVALS.map((n) => scene.getObjectByName(n)!), ...scene.getObjectByName('palline')!.children],
+  {
+    reduced: reduceMotion,
+    onDone: () => {
+      lift.clear(); // le basi per il "sollevamento" al passaggio si leggono ora, a oggetti fermi
+      if (startZone !== 'hub') goZone(startZone);
+      wake();
+    },
+  },
+);
+
 /* ---------- Avvio ---------- */
 
 updateEggs();
 resize();
 const startZone = (location.hash.slice(1) as ZoneId) in zones ? (location.hash.slice(1) as ZoneId) : 'hub';
-const intro = poseFor(zones.hub);
-rig.pos.copy(intro.pos).add(new THREE.Vector3(-2, 2, 6)); // piccola entrata in scena
-rig.look.copy(intro.look);
-setFov(intro.fov);
+snapTo(poseFor(zones.hub)); // si apre già sull'inquadratura della foto: solo mobile, parete e poster
 renderer.compile(scene, camera);
 requestAnimationFrame(() => {
   $('loader').classList.add('is-off');
-  // l'entrata in scena non deve sovrascrivere un'azione già partita
-  if (mode === 'hub' && !rig.tween) {
-    if (startZone === 'hub') flyTo(poseFor(zones.hub), 1.8);
-    else goZone(startZone);
-  }
+  wake(4000); // il tempo dell'ingresso degli oggetti
 });
 
 // solo in sviluppo: per i test automatici, avanza la simulazione senza aspettare il browser
 if (import.meta.env.DEV) {
   Object.assign(window, {
     __d3: {
-      advance(seconds: number) { for (let t = 0; t < seconds; t += 1 / 60) tick(1 / 60); renderer.render(scene, camera); placeLabels(); },
-      renderMs(n = 30) { const t0 = performance.now(); for (let i = 0; i < n; i++) renderer.render(scene, camera); renderer.getContext().finish(); return (performance.now() - t0) / n; },
+      advance(seconds: number) { for (let t = 0; t < seconds; t += 1 / 60) tick(1 / 60); draw(); placeLabels(); },
+      renderMs(n = 30) { const t0 = performance.now(); for (let i = 0; i < n; i++) draw(); renderer.getContext().finish(); return (performance.now() - t0) / n; },
       info: () => ({ calls: renderer.info.render.calls, triangles: renderer.info.render.triangles, textures: renderer.info.memory.textures, geometries: renderer.info.memory.geometries }),
       goZone, activate, state: () => ({ mode, zone: zone.id }),
+      replayIntro: () => { entrance.restart(); wake(4000); },
       // calibrazione sulla foto: sovrappone lo scatto e permette di muovere camera e oggetti
       ref(opacity = 0.5, src = '/img/6041-2400.jpg') {
         let el = document.getElementById('refimg') as HTMLImageElement | null;
@@ -698,13 +724,13 @@ if (import.meta.env.DEV) {
         rig.tween = null;
         rig.pos.set(...p); rig.look.set(...l); setFov(fov);
         rig.parallax.set(0, 0); rig.parallaxTarget.set(0, 0);
-        tick(0); renderer.render(scene, camera); placeLabels();
+        tick(0); draw(); placeLabels();
       },
       obj: (name: string) => scene.getObjectByName(name),
       resetLift: () => lift.clear(),
       /** cattura a piena risoluzione (con la foto sovrapposta se mix > 0) e la invia al ricevitore locale */
       async snap(name: string, mix = 0, url = 'http://127.0.0.1:5199') {
-        tick(0); renderer.render(scene, camera);
+        tick(0); draw();
         const c = document.createElement('canvas');
         c.width = innerWidth; c.height = innerHeight;
         const g = c.getContext('2d')!;
@@ -724,7 +750,7 @@ if (import.meta.env.DEV) {
         const out = new THREE.Vector3();
         return raycaster.ray.intersectPlane(pl, out) ? out.toArray().map((v) => Math.round(v * 100) / 100) : null;
       },
-      render() { tick(0); renderer.render(scene, camera); placeLabels(); },
+      render() { tick(0); draw(); placeLabels(); },
       game,
     },
   });
