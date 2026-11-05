@@ -97,39 +97,55 @@ function lensTexture(bg: string, lines: string[]) {
 
 function pizzaBoxTexture() {
   return canvasTexture(1024, 1024, (c) => {
-    c.fillStyle = '#ffffff';
+    c.fillStyle = '#fbfaf7';
     c.fillRect(0, 0, 1024, 1024);
-    // pizza stilizzata
+    // pizza disegnata, in parte coperta dal biglietto (che è un foglio vero, sopra la scatola)
     c.save();
-    c.translate(512, 600);
-    c.fillStyle = '#f2c46d';
-    c.beginPath(); c.arc(0, 0, 230, 0, Math.PI * 2); c.fill();
-    c.fillStyle = '#e24a33';
-    c.beginPath(); c.arc(0, 0, 195, 0, Math.PI * 2); c.fill();
-    c.fillStyle = '#fff3d6';
-    for (let i = 0; i < 6; i++) { const a = i * 1.05; c.beginPath(); c.arc(Math.cos(a) * 110, Math.sin(a) * 110, 38, 0, Math.PI * 2); c.fill(); }
+    c.translate(470, 520);
+    c.fillStyle = '#e9b35f';
+    c.beginPath(); c.arc(0, 0, 250, 0, Math.PI * 2); c.fill();
+    c.fillStyle = '#f3cf86';
+    c.beginPath(); c.arc(0, 0, 228, 0, Math.PI * 2); c.fill();
+    c.fillStyle = '#d9412c';
+    c.beginPath(); c.arc(0, 0, 200, 0, Math.PI * 2); c.fill();
+    c.fillStyle = '#fff1d2';
+    for (let i = 0; i < 7; i++) { const a = i * 0.9 + 0.3, r = 70 + (i % 3) * 40; c.beginPath(); c.ellipse(Math.cos(a) * r, Math.sin(a) * r, 40, 32, a, 0, Math.PI * 2); c.fill(); }
     c.fillStyle = '#2f8f3a';
-    for (let i = 0; i < 5; i++) { const a = i * 1.3 + 0.4; c.beginPath(); c.ellipse(Math.cos(a) * 60, Math.sin(a) * 60, 22, 11, a, 0, Math.PI * 2); c.fill(); }
+    for (let i = 0; i < 6; i++) { const a = i * 1.1 + 0.8, r = 50 + (i % 2) * 70; c.beginPath(); c.ellipse(Math.cos(a) * r, Math.sin(a) * r, 24, 11, a, 0, Math.PI * 2); c.fill(); }
     c.restore();
     c.fillStyle = '#111';
     c.textAlign = 'center';
-    c.font = `900 92px ${SANS}`;
-    c.fillText('MAKE PIZZA NOT WAR', 512, 930);
-    // il foglietto "Sto in call!"
-    c.save();
-    c.translate(512, 230);
-    c.rotate(-0.03);
-    c.fillStyle = '#fbfbfb';
-    c.shadowColor = 'rgba(0,0,0,.18)';
-    c.shadowBlur = 18;
-    c.fillRect(-300, -170, 600, 340);
-    c.shadowBlur = 0;
-    c.fillStyle = '#ec2f8c';
-    c.font = `140px ${HAND}`;
-    c.fillText('STO IN', -10, -20);
-    c.fillText('CALL !', 0, 120);
-    c.restore();
+    c.font = `900 84px ${SANS}`;
+    c.fillText('MAKE PIZZA NOT WAR', 500, 860, 900);
+    // righe di testo piccolo e QR code in basso, come sulla scatola vera
+    c.fillStyle = 'rgba(20,20,20,.55)';
+    for (let i = 0; i < 3; i++) c.fillRect(80, 920 + i * 22, 420 - i * 90, 9);
+    c.fillStyle = '#1a1a1a';
+    const q = 9, x0 = 830, y0 = 900;
+    for (let y = 0; y < 9; y++) for (let x = 0; x < 9; x++) {
+      const corner = (x < 3 && y < 3) || (x > 5 && y < 3) || (x < 3 && y > 5);
+      if (corner ? !(x % 6 === 1 && y % 6 === 1) : (x * 7 + y * 13) % 5 < 2) c.fillRect(x0 + x * q, y0 + y * q, q, q);
+    }
   });
+}
+
+/** il biglietto "Sto in call!" scritto a pennarello, attaccato alla scatola */
+function noteTexture() {
+  return canvasTexture(640, 452, (c) => {
+    c.fillStyle = '#fdfdfb';
+    c.fillRect(0, 0, 640, 452);
+    // bordi appena più scuri: il foglio si stacca dal cartone bianco
+    const edge = c.createLinearGradient(0, 0, 0, 452);
+    edge.addColorStop(0, 'rgba(0,0,0,.05)'); edge.addColorStop(0.15, 'rgba(0,0,0,0)'); edge.addColorStop(0.85, 'rgba(0,0,0,0)'); edge.addColorStop(1, 'rgba(0,0,0,.07)');
+    c.fillStyle = edge; c.fillRect(0, 0, 640, 452);
+    c.strokeStyle = 'rgba(0,0,0,.12)'; c.lineWidth = 4; c.strokeRect(2, 2, 636, 448);
+    c.fillStyle = '#e8344e';
+    c.strokeStyle = '#e8344e';
+    c.textAlign = 'left';
+    c.font = `132px ${HAND}`;
+    c.save(); c.translate(120, 190); c.rotate(-0.06); c.fillText('STO IN', 0, 0); c.restore();
+    c.save(); c.translate(170, 370); c.rotate(-0.04); c.fillText('CALL !', 0, 0); c.restore();
+  }, 10);
 }
 
 function whiteboardTexture() {
@@ -343,9 +359,22 @@ export function buildScene(): SceneParts {
   const boxMats = [mat(0xe9e5dc, 0.9), mat(0xe9e5dc, 0.9), mat(0xf1eee8, 0.9), mat(0xe2ddd3, 0.9),
     new THREE.MeshStandardMaterial({ map: pizzaBoxTexture(), roughness: 0.85 }), mat(0xf2f2f2, 0.8)];
   const pizza = shadowed(new THREE.Mesh(new THREE.BoxGeometry(3.2, 3.2, 0.42), boxMats));
-  pizza.position.set(-5.28, 1.98, -1.1);
-  pizza.scale.setScalar(1.25);
-  pizza.rotation.set(-0.05, 0.72, 0, 'YXZ'); // di taglio, appoggiata alla parete col lato destro
+  // il foglio attaccato con due pezzi di scotch, leggermente storto
+  const note = new THREE.Mesh(new THREE.PlaneGeometry(1.95, 1.38), new THREE.MeshStandardMaterial({ map: noteTexture(), roughness: 0.9 }));
+  note.position.set(-0.05, 0.72, 0.216);
+  note.rotation.z = 0.07;
+  note.castShadow = true;
+  pizza.add(note);
+  const tapeMat = new THREE.MeshStandardMaterial({ color: 0xe8e0c4, roughness: 0.35, transparent: true, opacity: 0.85 });
+  for (const sx of [-1, 1]) {
+    const tape = new THREE.Mesh(new THREE.PlaneGeometry(0.42, 0.16), tapeMat);
+    tape.position.set(sx * 0.9, 0.62, 0.004);
+    tape.rotation.z = sx * 0.5;
+    note.add(tape);
+  }
+  pizza.position.set(-4.9, 1.84, -1.1);
+  pizza.scale.setScalar(1.15);
+  pizza.rotation.set(-0.05, 0.95, 0, 'YXZ'); // quasi di fianco, appoggiata alla parete col lato destro (come in foto)
   pizza.name = 'pizza';
   pickable(pizza, 'pizza');
   scene.add(pizza);
@@ -377,8 +406,6 @@ export function buildScene(): SceneParts {
       emissive: new THREE.Color(color), emissiveIntensity: 0, emissiveMap: null,
     });
     lenses[id] = m;
-    // la scritta vera, ritagliata dalla foto IMG_6065
-    new THREE.TextureLoader().load(`/tex/lens-${id}.jpg`, (t) => { t.colorSpace = THREE.SRGBColorSpace; m.map = t; m.needsUpdate = true; });
     const lens = new THREE.Mesh(new THREE.CylinderGeometry(0.33, 0.33, 0.06, 40), [mat(0x222222), m, mat(0x222222)]);
     lens.rotation.x = Math.PI / 2;
     lens.rotation.y = Math.PI / 2; // la scritta dritta verso la camera

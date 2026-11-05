@@ -78,7 +78,7 @@ La vecchia versione con i video resta su `/video.html` come archivio.
 Zone: Gioco & contatti · Processo · Tech & XR · Team & metodo · Case study (si arriva anche dal Menu e da `#nomezona` nell'indirizzo).
 Collezionabili (6): alieno, omino rosso, mano verde, luce verde, beer pong vinto, quiz UX superato.
 
-Numeri: ~153 KB di JavaScript (gzip, Three.js incluso) + ~90 KB di texture fotografiche, ~1,4 ms per fotogramma su Mac.
+Numeri: ~167 KB di JavaScript (gzip, Three.js incluso), nessuna texture fotografica: poster, scatola della pizza e lenti sono disegnati nel codice. ~3 ms per fotogramma su Mac con occlusione ambientale.
 
 ### Direzione visiva
 Riferimento visivo: la foto dell'ufficio IMG_6041 ("0_start"), cioè parete bianca, poster appesi, mobile bianco, stessa inquadratura 3:2.

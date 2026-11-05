@@ -32,47 +32,138 @@ export interface Props {
 
 /* ---------- Texture ---------- */
 
+/** righe di testo "finte" (blocchetti), per i paragrafi troppo piccoli da leggere */
+function textLines(c: CanvasRenderingContext2D, x: number, y: number, w: number, rows: number, gap: number, color: string, h = 7) {
+  c.fillStyle = color;
+  for (let i = 0; i < rows; i++) {
+    const last = i === rows - 1;
+    let cx = x;
+    const end = x + (last ? w * 0.55 : w * (0.9 + ((i * 37) % 10) / 100));
+    let k = i * 3;
+    while (cx < end) { const word = 14 + ((k++ * 29) % 34); c.fillRect(cx, y + i * gap, Math.min(word, end - cx), h); cx += word + 7; }
+  }
+}
+
 function margaritaTexture() {
-  return canvasTexture(800, 1040, (c) => {
-    c.fillStyle = '#fbfbf7'; c.fillRect(0, 0, 800, 1040);
-    c.fillStyle = '#b8dd4a'; c.fillRect(50, 170, 700, 820);
-    c.fillStyle = '#7fb51c'; c.font = `900 100px Georgia, serif`; c.textAlign = 'center';
-    c.fillText('MARGARITA', 400, 135, 700);
-    // coppa stilizzata
-    c.fillStyle = 'rgba(255,255,255,.75)';
-    c.beginPath(); c.moveTo(210, 330); c.quadraticCurveTo(400, 560, 590, 330); c.closePath(); c.fill();
-    c.fillStyle = '#f4f1a0';
-    c.beginPath(); c.moveTo(235, 345); c.quadraticCurveTo(400, 530, 565, 345); c.closePath(); c.fill();
-    c.fillStyle = 'rgba(255,255,255,.8)'; c.fillRect(392, 440, 16, 260);
-    c.beginPath(); c.ellipse(400, 710, 120, 22, 0, 0, Math.PI * 2); c.fill();
-    // fetta di lime
-    c.fillStyle = '#5e9e1a'; c.beginPath(); c.arc(230, 320, 78, 0, Math.PI * 2); c.fill();
-    c.fillStyle = '#d6ef7a'; c.beginPath(); c.arc(230, 320, 64, 0, Math.PI * 2); c.fill();
-    c.strokeStyle = '#a8cf4a'; c.lineWidth = 5;
-    for (let i = 0; i < 8; i++) { c.beginPath(); c.moveTo(230, 320); c.lineTo(230 + Math.cos(i * 0.785) * 62, 320 + Math.sin(i * 0.785) * 62); c.stroke(); }
-    c.fillStyle = '#2b3a12'; c.textAlign = 'left'; c.font = `700 40px Georgia, serif`;
-    c.fillText('Ingredients', 100, 790);
-    c.font = `30px Georgia, serif`;
-    ['2 oz tequila blanco', '1/2 oz orange liqueur', '1 oz lime juice', 'salt on the rim'].forEach((l, i) => c.fillText(l, 100, 840 + i * 38));
+  const W = 840, H = 1000;
+  return canvasTexture(W, H, (c) => {
+    c.fillStyle = '#fbfbf6'; c.fillRect(0, 0, W, H);
+    // fondo verde lime pastello con il bordo bianco della stampa
+    const bg = c.createLinearGradient(0, 0, 0, H);
+    bg.addColorStop(0, '#d9ea8f'); bg.addColorStop(1, '#cfe27e');
+    c.fillStyle = bg; c.fillRect(34, 34, W - 68, H - 68);
+    // titolo
+    c.fillStyle = '#8db32a'; c.textAlign = 'left'; c.textBaseline = 'alphabetic';
+    c.font = `900 118px Georgia, "Times New Roman", serif`;
+    c.fillText('MARGARITA', 62, 158, W - 124);
+
+    // coppa: ciotola larga e bassa, stelo lungo, piede
+    const cx = 545, rimY = 315, rimR = 235;
+    c.save();
+    c.beginPath(); c.moveTo(cx - rimR, rimY); c.bezierCurveTo(cx - rimR + 20, rimY + 230, cx + rimR - 20, rimY + 230, cx + rimR, rimY); c.closePath();
+    const drink = c.createLinearGradient(0, rimY, 0, rimY + 190);
+    drink.addColorStop(0, '#f4f4b8'); drink.addColorStop(1, '#e5ec8e');
+    c.fillStyle = drink; c.fill();
+    c.strokeStyle = 'rgba(90,100,70,.55)'; c.lineWidth = 3; c.stroke();
+    c.restore();
+    // riflesso sul vetro
+    c.strokeStyle = 'rgba(255,255,255,.85)'; c.lineWidth = 9; c.lineCap = 'round';
+    c.beginPath(); c.moveTo(cx - rimR + 45, rimY + 35); c.quadraticCurveTo(cx - 130, rimY + 150, cx - 40, rimY + 168); c.stroke();
+    // bordo di sale
+    c.fillStyle = '#ffffff';
+    for (let i = 0; i < 160; i++) {
+      const t = i / 160, a = Math.PI * 2 * t;
+      const x = cx + Math.cos(a) * rimR, y = rimY + Math.sin(a) * 16;
+      c.beginPath(); c.arc(x + ((i * 13) % 7) - 3, y - 4 + ((i * 7) % 6), 3 + (i % 3), 0, Math.PI * 2); c.fill();
+    }
+    c.strokeStyle = 'rgba(90,100,70,.4)'; c.lineWidth = 2;
+    c.beginPath(); c.ellipse(cx, rimY, rimR, 16, 0, 0, Math.PI * 2); c.stroke();
+    // stelo e piede
+    const stem = c.createLinearGradient(cx - 12, 0, cx + 12, 0);
+    stem.addColorStop(0, 'rgba(255,255,255,.95)'); stem.addColorStop(0.5, 'rgba(200,210,180,.9)'); stem.addColorStop(1, 'rgba(255,255,255,.95)');
+    c.fillStyle = stem;
+    c.beginPath(); c.moveTo(cx - 24, rimY + 168); c.lineTo(cx - 10, rimY + 230); c.lineTo(cx - 10, 850); c.lineTo(cx + 10, 850); c.lineTo(cx + 10, rimY + 230); c.lineTo(cx + 24, rimY + 168); c.closePath(); c.fill();
+    c.strokeStyle = 'rgba(90,100,70,.45)'; c.lineWidth = 2; c.stroke();
+    c.fillStyle = 'rgba(255,255,255,.9)';
+    c.beginPath(); c.ellipse(cx, 868, 130, 24, 0, 0, Math.PI * 2); c.fill(); c.stroke();
+    c.fillStyle = 'rgba(80,90,60,.18)';
+    c.beginPath(); c.ellipse(cx + 10, 896, 150, 14, 0, 0, Math.PI * 2); c.fill();
+
+    // fetta di lime sul bordo, a sinistra
+    const lx = cx - rimR + 10, ly = rimY - 12, lr = 84;
+    c.fillStyle = '#4f8f1c'; c.beginPath(); c.arc(lx, ly, lr, 0, Math.PI * 2); c.fill();
+    c.fillStyle = '#eef6c8'; c.beginPath(); c.arc(lx, ly, lr - 10, 0, Math.PI * 2); c.fill();
+    c.fillStyle = '#b9dc55';
+    for (let i = 0; i < 9; i++) {
+      const a0 = (i / 9) * Math.PI * 2 + 0.06, a1 = ((i + 1) / 9) * Math.PI * 2 - 0.06;
+      c.beginPath(); c.moveTo(lx, ly); c.arc(lx, ly, lr - 18, a0, a1); c.closePath(); c.fill();
+    }
+    c.fillStyle = '#eef6c8'; c.beginPath(); c.arc(lx, ly, 12, 0, Math.PI * 2); c.fill();
+
+    // ricetta a sinistra
+    c.fillStyle = '#2c3512'; c.font = `700 44px Georgia, serif`;
+    c.fillText('Ingredients', 70, 520);
+    c.font = `29px Georgia, serif`;
+    ['2 oz blanco tequila', '1/2 oz orange liqueur', '1 oz lime juice', '1/2 oz agave syrup', 'Garnish: lime, salt'].forEach((l, i) => c.fillText(l, 70, 566 + i * 36, 380));
+    textLines(c, 70, 770, 360, 6, 19, 'rgba(44,53,18,.55)');
+    textLines(c, 70, 900, 360, 3, 19, 'rgba(44,53,18,.55)');
   });
 }
 
 function macchiatoTexture() {
-  return canvasTexture(800, 1040, (c) => {
-    c.fillStyle = '#efe9d8'; c.fillRect(0, 0, 800, 1040);
-    c.fillStyle = '#2a2420'; c.font = `900 92px ${SANS}`; c.textAlign = 'left';
-    c.fillText('MACCHIATO', 50, 150, 560);
-    c.font = `600 40px ${SANS}`; c.fillText('1980', 640, 150);
-    c.fillStyle = '#d98a74'; c.fillRect(60, 200, 680, 680);
-    // ombra diagonale e tazzina vista dall'alto
-    c.fillStyle = '#b8453a';
-    c.beginPath(); c.moveTo(60, 880); c.lineTo(60, 760); c.lineTo(360, 460); c.lineTo(520, 600); c.lineTo(240, 880); c.closePath(); c.fill();
-    c.fillStyle = '#ffffff'; c.beginPath(); c.arc(440, 520, 150, 0, Math.PI * 2); c.fill();
-    c.fillStyle = '#f2ece4'; c.beginPath(); c.arc(440, 520, 118, 0, Math.PI * 2); c.fill();
-    c.fillStyle = '#5a3a26'; c.beginPath(); c.arc(440, 520, 92, 0, Math.PI * 2); c.fill();
-    c.fillStyle = '#c9a27a'; c.beginPath(); c.arc(470, 545, 40, 0, Math.PI * 2); c.fill();
-    c.fillStyle = '#2a2420'; c.font = `24px ${SANS}`;
-    ['Caffè macchiato is an espresso with a small', 'amount of milk, usually foamed.'].forEach((l, i) => c.fillText(l, 60, 940 + i * 32));
+  const W = 680, H = 1000;
+  return canvasTexture(W, H, (c) => {
+    c.fillStyle = '#f2ecdc'; c.fillRect(0, 0, W, H);
+    // titolo stretto e alto, con l'anno nel riquadro
+    c.fillStyle = '#231f1c'; c.textAlign = 'left';
+    c.save(); c.translate(44, 138); c.scale(0.74, 1);
+    c.font = `900 112px Impact, "Arial Narrow", "Helvetica Neue", sans-serif`;
+    c.fillText('MACCHIATO', 0, 0);
+    c.restore();
+    c.strokeStyle = '#231f1c'; c.lineWidth = 3; c.strokeRect(470, 92, 70, 40);
+    c.font = `700 26px ${SANS}`; c.fillText('1980', 477, 122);
+    // stivale stilizzato (con Sicilia e Sardegna) e tricolore in alto a destra
+    c.save(); c.translate(578, 44); c.scale(0.95, 0.95);
+    c.fillStyle = '#231f1c';
+    const boot = [[10, 0], [22, 2], [26, 10], [22, 16], [28, 26], [38, 38], [48, 48], [58, 54], [62, 60], [55, 63], [57, 73], [51, 82], [46, 71], [40, 63], [32, 55], [24, 45], [16, 33], [12, 23], [5, 15], [0, 8]];
+    c.beginPath(); boot.forEach(([x, y], i) => (i ? c.lineTo(x, y) : c.moveTo(x, y))); c.closePath(); c.fill();
+    c.beginPath(); c.moveTo(36, 86); c.lineTo(50, 84); c.lineTo(44, 94); c.closePath(); c.fill();
+    c.beginPath(); c.ellipse(6, 56, 5, 10, 0, 0, Math.PI * 2); c.fill();
+    c.restore();
+    ['#1f8a4c', '#ffffff', '#cf2b2b'].forEach((col, i) => { c.fillStyle = col; c.fillRect(470 + i * 23, 146, 23, 10); });
+    c.strokeStyle = 'rgba(35,31,28,.35)'; c.lineWidth = 1; c.strokeRect(470, 146, 69, 10);
+
+    // quadrato terracotta con la lunga ombra diagonale
+    const sx = 44, sy = 178, sw = W - 88, sh = 640;
+    c.fillStyle = '#d8876f'; c.fillRect(sx, sy, sw, sh);
+    const cx = 380, cy = 430, r = 150;
+    c.save(); c.beginPath(); c.rect(sx, sy, sw, sh); c.clip();
+    c.fillStyle = '#b9553f';
+    const n = Math.SQRT1_2;
+    c.beginPath();
+    c.moveTo(cx + r * n, cy + r * n); c.lineTo(cx + r * n - 900, cy + r * n + 900);
+    c.lineTo(cx - r * n - 900, cy - r * n + 900); c.lineTo(cx - r * n, cy - r * n); c.closePath(); c.fill();
+    c.restore();
+    // tazzina vista dall'alto: piattino, tazza, caffè con la crema
+    c.fillStyle = '#fbfaf6'; c.beginPath(); c.arc(cx, cy, r, 0, Math.PI * 2); c.fill();
+    c.strokeStyle = 'rgba(0,0,0,.08)'; c.lineWidth = 3; c.beginPath(); c.arc(cx, cy, r - 30, 0, Math.PI * 2); c.stroke();
+    c.fillStyle = '#ffffff';
+    c.beginPath(); c.roundRect(cx + 78, cy - 96, 46, 30, 14); c.fill();
+    c.beginPath(); c.arc(cx, cy, 96, 0, Math.PI * 2); c.fill();
+    c.fillStyle = '#ece6dc'; c.beginPath(); c.arc(cx, cy, 84, 0, Math.PI * 2); c.fill();
+    const coffee = c.createRadialGradient(cx - 10, cy - 10, 10, cx, cy, 74);
+    coffee.addColorStop(0, '#8a5a36'); coffee.addColorStop(0.7, '#5b3820'); coffee.addColorStop(1, '#3c2414');
+    c.fillStyle = coffee; c.beginPath(); c.arc(cx, cy, 74, 0, Math.PI * 2); c.fill();
+    c.fillStyle = '#e8d2b0'; c.beginPath(); c.ellipse(cx + 12, cy + 8, 34, 26, 0.4, 0, Math.PI * 2); c.fill();
+    c.fillStyle = '#c99c6c'; c.beginPath(); c.ellipse(cx + 16, cy + 10, 16, 11, 0.4, 0, Math.PI * 2); c.fill();
+
+    // testo piccolo e pittogrammi in basso
+    textLines(c, 44, 862, 400, 4, 20, 'rgba(35,31,28,.6)', 6);
+    c.fillStyle = '#231f1c';
+    c.beginPath(); c.roundRect(486, 866, 40, 34, 6); c.fill();
+    c.fillStyle = '#f2ecdc'; c.fillRect(492, 872, 28, 14);
+    ['#1f8a4c', '#ffffff', '#cf2b2b'].forEach((col, i) => { c.fillStyle = col; c.fillRect(548, 870 + i * 11, 60, 9); });
+    c.strokeStyle = 'rgba(35,31,28,.4)'; c.lineWidth = 1; c.strokeRect(548, 870, 60, 31);
   });
 }
 
@@ -132,20 +223,9 @@ function spineTexture([title, author, bg, fg]: [string, string, string, string])
 export function buildProps({ scene, mat, shadowed, pickable, anchor }: PropsCtx): Props {
   const add = <T extends THREE.Object3D>(o: T, id?: string) => { shadowed(o); if (id) pickable(o, id); scene.add(o); return o; };
 
-  /* Poster alla parete */
-  // texture vera, raddrizzata dalla foto; finché non arriva (o se manca) resta quella disegnata
-  const photoTexture = (url: string, fallback: THREE.Texture, mat: THREE.MeshStandardMaterial) => {
-    new THREE.TextureLoader().load(url, (t) => {
-      t.colorSpace = THREE.SRGBColorSpace;
-      t.anisotropy = 8;
-      mat.map = t;
-      mat.needsUpdate = true;
-      fallback.dispose();
-    });
-  };
-  const poster = (tex: THREE.Texture, x: number, y: number, id: string, photo: string, ratio: number) => {
+  /* Poster alla parete: disegnati nel codice */
+  const poster = (tex: THREE.Texture, x: number, y: number, id: string, ratio: number) => {
     const face = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.75 });
-    photoTexture(photo, tex, face);
     const frame = new THREE.Mesh(new RoundedBoxGeometry(5.2 * ratio, 5.2, 0.16, 3, 0.04), [
       mat(0xffffff, 0.6), mat(0xffffff, 0.6), mat(0xffffff, 0.6), mat(0xffffff, 0.6),
       face, mat(0xffffff, 0.6),
@@ -156,9 +236,9 @@ export function buildProps({ scene, mat, shadowed, pickable, anchor }: PropsCtx)
     anchor(frame, id, -0.4, -2.85, 0.2); // sotto il poster
     return frame;
   };
-  const margarita = poster(margaritaTexture(), -1.95, 7.93, 'poster-margarita', '/tex/poster-marg.avif', 0.84);
+  const margarita = poster(margaritaTexture(), -1.95, 7.93, 'poster-margarita', 0.84);
   anchor(margarita, 'zone:casestudy', 1.9, -2.2, 0.1);
-  poster(macchiatoTexture(), 8.25, 6.57, 'poster-macchiato', '/tex/poster-macc.avif', 0.68);
+  poster(macchiatoTexture(), 8.25, 6.57, 'poster-macchiato', 0.68);
 
   /* Mano verde stampata in 3D, low poly, su un supporto bianco curvo */
   const hand = new THREE.Group();

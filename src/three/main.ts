@@ -60,7 +60,7 @@ const CONTACT: [string, number, number, number?, number?][] = [
   // oggetto, larghezza, profondità, spostamento x, spostamento z (in coordinate dell'oggetto)
   ['pila', 1.3, 1.3], ['blu', 1.3, 2.0], ['semaforo', 1.6, 1.6], ['lavagna', 3.0, 0.7, 0, 0.3],
   ['quaderno', 2.2, 2.8], ['mano', 1.0, 1.0], ['visore', 2.8, 1.8], ['vinile', 1.5, 1.5],
-  ['divano', 4.0, 1.9], ['omino', 0.7, 0.7], ['libri', 3.6, 2.6], ['alieno', 2.6, 1.6], ['pizza', 3.6, 1.0, 0, 0.4],
+  ['divano', 4.0, 1.9], ['omino', 0.7, 0.7], ['libri', 3.6, 2.6], ['alieno', 2.6, 1.6], ['pizza', 3.0, 0.9, 0, 0.2],
 ];
 for (const [name, w, d, dx = 0, dz = 0] of CONTACT) {
   const o = scene.getObjectByName(name);
@@ -68,7 +68,9 @@ for (const [name, w, d, dx = 0, dz = 0] of CONTACT) {
   const k = o.scale.x;
   const blob = new THREE.Mesh(new THREE.PlaneGeometry(w * k, d * k), blobMat.clone());
   blob.rotation.set(-Math.PI / 2, 0, o.rotation.y); // sempre steso sul piano, girato come l'oggetto
-  blob.position.set(o.position.x + dx * k, 0.006, o.position.z + dz * k);
+  // lo spostamento è nelle coordinate dell'oggetto: va ruotato come l'oggetto
+  const ry = o.rotation.y, ox = (dx * Math.cos(ry) + dz * Math.sin(ry)) * k, oz = (-dx * Math.sin(ry) + dz * Math.cos(ry)) * k;
+  blob.position.set(o.position.x + ox, 0.006, o.position.z + oz);
   blob.renderOrder = -1;
   o.userData.blob = blob;
   scene.add(blob);
