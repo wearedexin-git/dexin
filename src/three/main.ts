@@ -502,8 +502,8 @@ const game = new BeerPong(parts, {
   }, 500),
 });
 
-// durante il gioco quaderno, mano e vinile si spostano per liberare la corsia di tiro
-const LANE = ['quaderno', 'mano', 'vinile'];
+// durante il gioco quaderno, mano, vinile, lavagna e semaforo si spostano per liberare la corsia e la vista
+const LANE = ['quaderno', 'mano', 'vinile', 'lavagna', 'semaforo'];
 function clearLane(clear: boolean) {
   for (const n of LANE) {
     const o = scene.getObjectByName(n)!;

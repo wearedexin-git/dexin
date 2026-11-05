@@ -35,7 +35,7 @@ export const zones: Record<ZoneId, Zone> = {
     id: 'hub', title: 'Lo scaffale',
     // su schermi orizzontali la vista d'insieme usa la stessa camera della foto IMG_6041 (calibrata)
     photo: { pos: V(-4.89, 12.03, 14.3), look: V(3, 4.43, -1.58), vfov: 38 },
-    look: V(3.5, 3.0, -1.2), lookPortrait: V(-1.6, 2.6, -1.2),
+    look: V(3.5, 3.0, -1.2), lookPortrait: V(-2.3, 2.6, -1.2),
     span: 22, spanPortrait: 8, panPortrait: [-4, 12],
     labels: [],
   },
@@ -48,7 +48,7 @@ export const zones: Record<ZoneId, Zone> = {
   },
   processo: {
     id: 'processo', title: 'Processo',
-    look: V(1.9, 1.4, -1.4), span: 8, spanPortrait: 5.2,
+    look: V(1.9, 2.0, -1.4), span: 9, spanPortrait: 5.6,
     labels: ['lavagna', 'quaderno'],
     hubLabel: true,
   },
@@ -60,7 +60,7 @@ export const zones: Record<ZoneId, Zone> = {
   },
   team: {
     id: 'team', title: 'Team & metodo',
-    look: V(11.3, 2.3, -1.3), lookPortrait: V(11.0, 1.8, -1.3), span: 10.5, spanPortrait: 6.4,
+    look: V(11.3, 3.6, -1.3), lookPortrait: V(11.0, 2.8, -1.3), span: 12, spanPortrait: 6.4,
     labels: ['persona-1', 'persona-2', 'persona-3', 'libri'],
     hubLabel: true,
   },

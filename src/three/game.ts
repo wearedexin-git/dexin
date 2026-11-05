@@ -22,7 +22,7 @@ const SLOTS = [
 ] as const;
 
 // camera alle spalle di chi tira, appena sopra la pallina, puntata sul triangolo
-export const GAME_VIEW = { pos: new THREE.Vector3(-2.7, 2.6, -0.85), look: new THREE.Vector3(3.4, 0.45, -0.95) };
+export const GAME_VIEW = { pos: new THREE.Vector3(-2.4, 3.7, 0.2), look: new THREE.Vector3(3.3, 0.3, -1.0) };
 
 interface Cup { obj: THREE.Group; x: number; z: number; alive: boolean; pop: number; deal: number }
 interface Ball { p: THREE.Vector3; v: THREE.Vector3; bounces: number }
