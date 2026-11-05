@@ -35,7 +35,7 @@ export const CUP = { top: 0.42, bottom: 0.31, height: 1.1 };
 export const CABINET = { seams: [-6.2, 0.35, 6.97, 13.4], knobs: [-0.25, 0.95, 12.8, 14.0], front: 0.4 };
 
 export const PALETTE = {
-  wall: 0xe8e9ea,
+  wall: 0xdedfe1,
   cabinet: 0xf2f3f3,
   yellow: 0xffc928,
   red: 0xe23a2e,
@@ -293,23 +293,58 @@ export function buildScene(): SceneParts {
   strip(-6.17, 0.06, 0x41464b, -2.54);
   strip(14.9, 0.8, 0x6a6f74);
   strip(14.52, 0.05, 0x3f4348, -2.52);
+  // nastro di carta attaccato a cavallo del bordo del vetro (come nella foto: uno a metà altezza, uno in alto)
+  const wallTape = mat(0xe4dcc6, 0.85, { transparent: true, opacity: 0.92 });
+  for (const [y, w, rz] of [[7.15, 1.25, 0.03], [12.6, 1.05, -0.04]]) {
+    const t = new THREE.Mesh(new THREE.PlaneGeometry(w, 0.3), wallTape);
+    t.position.set(-5.8, y, -2.5);
+    t.rotation.z = rz;
+    t.receiveShadow = true;
+    scene.add(t);
+  }
+  // angolo a destra: la parete gira in avanti oltre il mobile, e sotto si vede il pavimento grigio
+  const side = new THREE.Mesh(new THREE.PlaneGeometry(16, 40), mat(PALETTE.wall, 0.95));
+  side.rotation.y = -Math.PI / 2;
+  side.position.set(20.3, 14, 5.4);
+  side.receiveShadow = true;
+  scene.add(side);
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(90, 30), mat(0x9a9b9e, 0.9));
+  floor.rotation.x = -Math.PI / 2;
+  floor.position.set(4, -4.4, 12.4);
+  floor.receiveShadow = true;
+  scene.add(floor);
 
-  // mobile lungo tutto lo scaffale, profondo 3 unità come nella foto: da x = -10.5 a x = 19.5, da z = -2.6 a z = 0.4
-  const cabinet = shadowed(new THREE.Mesh(new RoundedBoxGeometry(30, 4.4, 3.0, 4, 0.08), mat(PALETTE.cabinet, 0.4)), false);
+  // mobile lungo tutto lo scaffale, profondo 3 unità come nella foto: da x = -10.5 a x = 19.5, da z = -2.6 a z = 0.4.
+  // Il piano è una lastra a sé, appena più sporgente: sotto resta una sottile fuga d'ombra che lo stacca dalle ante.
+  const cabinet = new THREE.Group();
   cabinet.position.set(4.5, -2.2, -1.1);
   cabinet.name = 'mobile';
   scene.add(cabinet);
-  // fughe delle ante e pomelli (coordinate x del mondo, misurate sulla foto)
-  const seam = mat(0xdedede, 0.6);
+  const body = shadowed(new THREE.Mesh(new RoundedBoxGeometry(29.9, 4.18, 2.94, 4, 0.06), mat(PALETTE.cabinet, 0.4)), false);
+  body.position.set(0, -0.11, -0.03);
+  const top = shadowed(new THREE.Mesh(new RoundedBoxGeometry(30, 0.2, 3.0, 3, 0.05), mat(PALETTE.cabinet, 0.4)), false);
+  top.position.y = 2.1;
+  const gap = new THREE.Mesh(new THREE.BoxGeometry(29.8, 0.035, 0.02), mat(0x8e9093, 0.7));
+  gap.position.set(0, 1.985, 1.44);
+  cabinet.add(body, top, gap);
+  // fughe delle ante (fessure scure) e pomelli tondi in metallo (coordinate x del mondo, misurate sulla foto)
+  const seam = mat(0x9a9c9f, 0.7);
   for (const x of CABINET.seams) {
-    const s = new THREE.Mesh(new THREE.BoxGeometry(0.03, 3.6, 0.02), seam);
-    s.position.set(x - 4.5, -0.2, 1.51);
+    const s = new THREE.Mesh(new THREE.BoxGeometry(0.035, 4.0, 0.02), seam);
+    s.position.set(x - 4.5, -0.15, 1.445);
     cabinet.add(s);
   }
+  const knobMat = mat(0xe2e4e6, 0.25, { metalness: 0.6 });
+  const knobGeo = new THREE.CylinderGeometry(0.17, 0.15, 0.12, 28);
+  const stemGeo = new THREE.CylinderGeometry(0.07, 0.07, 0.1, 16);
   for (const x of CABINET.knobs) {
-    const k = shadowed(new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.14, 20), mat(0xd4d4d4, 0.3, { metalness: 0.2 })));
+    const k = new THREE.Group();
+    const cap = new THREE.Mesh(knobGeo, knobMat);
+    cap.position.y = 0.1;
+    k.add(new THREE.Mesh(stemGeo, knobMat), cap);
+    shadowed(k);
     k.rotation.x = Math.PI / 2;
-    k.position.set(x - 4.5, 1.3, 1.56);
+    k.position.set(x - 4.5, 1.3, 1.48);
     cabinet.add(k);
   }
 
