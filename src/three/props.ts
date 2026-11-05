@@ -211,10 +211,16 @@ function spineTexture([title, author, bg, fg]: [string, string, string, string])
   return canvasTexture(1024, 112, (c) => {
     c.fillStyle = bg; c.fillRect(0, 0, 1024, 112);
     c.fillStyle = fg;
-    c.font = `800 46px ${SANS}`; c.textAlign = 'left'; c.textBaseline = 'middle';
-    c.fillText(title, 40, 58, 680);
+    c.textBaseline = 'middle';
+    // segni dell'editore visibili sulle coste nella foto
+    let x0 = 40, x1 = 990;
+    if (title === 'Interaction Design') { c.fillStyle = '#c8202a'; c.fillRect(900, 0, 124, 112); x1 = 880; }
+    if (title === 'User eXperience Design') { c.fillStyle = fg; c.font = `900 30px ${SANS}`; c.textAlign = 'left'; c.fillText('HOEPLI', 40, 58); x0 = 200; }
+    c.fillStyle = fg;
+    c.font = `800 46px ${SANS}`; c.textAlign = 'left';
+    c.fillText(title, x0, 58, 680);
     c.font = `500 26px ${SANS}`; c.textAlign = 'right';
-    c.fillText(author, 990, 58, 260);
+    c.fillText(author, x1, 58, 260);
   });
 }
 

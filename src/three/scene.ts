@@ -86,7 +86,7 @@ function lensTexture(bg: string, lines: string[]) {
   return canvasTexture(256, 256, (c) => {
     const g = c.createRadialGradient(110, 100, 10, 128, 128, 128);
     g.addColorStop(0, bg);
-    g.addColorStop(1, '#4a4a4a');
+    g.addColorStop(1, '#2c2c2c');
     c.fillStyle = g;
     c.fillRect(0, 0, 256, 256);
     c.fillStyle = '#111';
@@ -164,11 +164,19 @@ function whiteboardTexture() {
       c.beginPath(); c.moveTo(30, y); c.lineTo(740, y); c.stroke();
       c.fillText(d, i === 0 ? 170 : 34, y - 14);
     });
-    c.fillStyle = '#111';
-    c.font = `92px ${HAND}`;
-    c.fillText('BEVERDÌ', 190, 720);
-    c.font = `40px ${HAND}`;
-    c.fillText('ore 12.00', 520, 760);
+    // scritta a pennarello sottile, sottolineata due volte, con l'ora accanto (come sulla lavagna vera)
+    c.strokeStyle = '#151515'; c.lineJoin = 'round'; c.lineCap = 'round';
+    c.fillStyle = '#151515';
+    c.save(); c.translate(180, 722); c.scale(0.92, 1);
+    c.font = `300 100px "Marker Felt Thin", ${HAND}`;
+    c.fillText('BEVERDÌ', 0, 0);
+    c.restore();
+    c.lineWidth = 3;
+    c.beginPath(); c.moveTo(196, 752); c.quadraticCurveTo(320, 744, 452, 750); c.stroke();
+    c.beginPath(); c.moveTo(214, 768); c.quadraticCurveTo(330, 761, 440, 766); c.stroke();
+    c.font = `300 46px "Marker Felt Thin", ${HAND}`;
+    c.fillText('ore', 572, 690);
+    c.fillText('12.00', 566, 742);
   });
 }
 
@@ -192,10 +200,12 @@ function notebookTexture() {
   return canvasTexture(512, 700, (c) => {
     c.fillStyle = '#1d2c4c';
     c.fillRect(0, 0, 512, 700);
+    // caratteri stretti e alti, come sulla copertina vera
     c.fillStyle = '#ffffff';
-    c.font = `800 44px ${SANS}`;
-    ['APPUNTI', 'DA QUEL MEETING', 'CHE POTEVA', 'ESSERE UNA MAIL'].forEach((l, i) => c.fillText(l, 36, 450 + i * 54));
-    c.fillRect(36, 400, 4, 220);
+    c.save(); c.scale(0.72, 1);
+    c.font = `800 60px Impact, "Arial Narrow", "Helvetica Neue", sans-serif`;
+    ['APPUNTI', 'DA QUEL MEETING', 'CHE POTEVA ESSERE', 'UNA MAIL'].forEach((l, i) => c.fillText(l, 50 / 0.72, 470 + i * 64));
+    c.restore();
   });
 }
 
@@ -430,7 +440,7 @@ export function buildScene(): SceneParts {
   const visorGeo = new THREE.CylinderGeometry(0.4, 0.4, 0.38, 32, 1, true, Math.PI / 2, Math.PI);
   for (const [id, color, text, y] of lensDefs) {
     const m = new THREE.MeshStandardMaterial({
-      map: lensTexture(color, text), roughness: 0.25,
+      map: lensTexture(color, text), roughness: 0.12, metalness: 0.1,
       emissive: new THREE.Color(color), emissiveIntensity: 0, emissiveMap: null,
     });
     lenses[id] = m;
@@ -466,9 +476,17 @@ export function buildScene(): SceneParts {
   const frame = new THREE.Mesh(new THREE.BoxGeometry(2.5, 3.3, 0.14), new THREE.MeshStandardMaterial({ map: woodTexture(), roughness: 0.75 }));
   const board = new THREE.Mesh(new THREE.PlaneGeometry(2.2, 3.0), new THREE.MeshPhysicalMaterial({ map: whiteboardTexture(), roughness: 0.3, clearcoat: 1, clearcoatRoughness: 0.08 }));
   board.position.z = 0.075;
-  const marker = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.9, 12), mat(0x111111, 0.4));
-  marker.rotation.z = Math.PI / 2;
-  marker.position.set(-0.2, 1.72, 0.03);
+  // pennarello bianco col tappo nero, appoggiato sulla cornice in alto a destra
+  const marker = new THREE.Group();
+  const penBody = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, 0.7, 16), mat(0xf2f2f0, 0.35));
+  const penCap = new THREE.Mesh(new THREE.CylinderGeometry(0.062, 0.062, 0.24, 16), mat(0x151515, 0.35));
+  penCap.position.y = 0.46;
+  const penTip = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.05, 0.08, 12), mat(0x151515, 0.5));
+  penTip.position.y = -0.39;
+  penTip.rotation.x = Math.PI;
+  marker.add(penBody, penCap, penTip);
+  marker.rotation.z = -Math.PI / 2;
+  marker.position.set(0.55, 1.71, 0.02);
   wb.add(frame, board, marker);
   shadowed(wb);
   wb.position.set(1.66, 1.62 * 1.22, -2.36);
