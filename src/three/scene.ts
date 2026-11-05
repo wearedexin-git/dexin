@@ -118,11 +118,15 @@ function pizzaBoxTexture() {
     c.textAlign = 'center';
     c.font = `900 84px ${SANS}`;
     c.fillText('MAKE PIZZA NOT WAR', 500, 860, 900);
-    // righe di testo piccolo e QR code in basso, come sulla scatola vera
-    c.fillStyle = 'rgba(20,20,20,.55)';
-    for (let i = 0; i < 3; i++) c.fillRect(80, 920 + i * 22, 420 - i * 90, 9);
-    c.fillStyle = '#1a1a1a';
-    const q = 9, x0 = 830, y0 = 900;
+    // i due fori rotondi del cartone, sul lato sinistro
+    c.strokeStyle = 'rgba(0,0,0,.28)'; c.lineWidth = 4;
+    for (const y of [250, 770]) { c.beginPath(); c.arc(92, y, 34, 0, Math.PI * 2); c.stroke(); }
+    // in basso a sinistra: "inquadra il QR code" con il codice accanto
+    c.fillStyle = '#1a1a1a'; c.textAlign = 'left';
+    c.font = `800 30px ${SANS}`;
+    c.fillText('INQUADRA IL', 70, 930);
+    c.fillText('QR CODE', 70, 966);
+    const q = 10, x0 = 300, y0 = 896;
     for (let y = 0; y < 9; y++) for (let x = 0; x < 9; x++) {
       const corner = (x < 3 && y < 3) || (x > 5 && y < 3) || (x < 3 && y > 5);
       if (corner ? !(x % 6 === 1 && y % 6 === 1) : (x * 7 + y * 13) % 5 < 2) c.fillRect(x0 + x * q, y0 + y * q, q, q);
@@ -145,7 +149,15 @@ function noteTexture() {
     c.textAlign = 'left';
     c.font = `132px ${HAND}`;
     c.save(); c.translate(120, 190); c.rotate(-0.06); c.fillText('STO IN', 0, 0); c.restore();
-    c.save(); c.translate(170, 370); c.rotate(-0.04); c.fillText('CALL !', 0, 0); c.restore();
+    c.save(); c.translate(170, 370); c.rotate(-0.04); c.fillText('CALL', 0, 0); c.restore();
+    // punto esclamativo alto e, sotto, la faccina sorridente disegnata di lato
+    c.lineCap = 'round'; c.lineWidth = 9;
+    c.beginPath(); c.moveTo(520, 250); c.lineTo(512, 345); c.stroke();
+    c.beginPath(); c.arc(510, 372, 6, 0, Math.PI * 2); c.fill();
+    c.lineWidth = 6;
+    c.beginPath(); c.arc(520, 418, 20, Math.PI * 0.15, Math.PI * 0.85); c.stroke();
+    c.beginPath(); c.arc(510, 405, 4, 0, Math.PI * 2); c.fill();
+    c.beginPath(); c.arc(530, 405, 4, 0, Math.PI * 2); c.fill();
   }, 10);
 }
 
