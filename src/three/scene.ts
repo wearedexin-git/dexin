@@ -5,7 +5,6 @@
 
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
-import { RectAreaLightUniformsLib } from 'three/examples/jsm/lights/RectAreaLightUniformsLib.js';
 import { buildProps, type Props } from './props';
 
 export type LightId = 'red' | 'yellow' | 'green';
@@ -210,11 +209,11 @@ export function buildScene(): SceneParts {
 
   /* Luci: morbide, da ufficio luminoso */
   // la finestra a destra (come nella foto): una luce ad area morbida che sfuma su parete e oggetti
-  RectAreaLightUniformsLib.init();
-  const windowLight = new THREE.RectAreaLight(0xf3f6ff, 3.2, 7, 12);
+  // (un faretto molto sfumato al posto di una RectAreaLight: stesso effetto, ~240 KB di codice in meno)
+  const windowLight = new THREE.SpotLight(0xf3f6ff, 110, 0, 1.35, 1, 1.4); // cono larghissimo: nessun bordo visibile
   windowLight.position.set(23, 6.5, -0.6);
-  windowLight.lookAt(8, 2.5, -1.8);
-  scene.add(windowLight);
+  windowLight.target.position.set(8, 2.5, -1.8);
+  scene.add(windowLight, windowLight.target);
   // la luce ambiente ora arriva soprattutto dalla mappa d'ambiente (main.ts); l'emisferica resta come riempimento
   scene.add(new THREE.HemisphereLight(0xffffff, 0xd2d4d6, 0.25));
   // luce principale dall'alto, davanti a sinistra (come nella foto: le ombre cadono sulla parete a destra)
