@@ -5,6 +5,7 @@
 
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
+import { mergeVertices, toCreasedNormals } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { canvasTexture, HAND, SANS } from './scene';
 
 type Mat = (color: number, roughness?: number, extra?: THREE.MeshStandardMaterialParameters) => THREE.MeshStandardMaterial;
@@ -118,7 +119,7 @@ function macchiatoTexture() {
     c.fillStyle = '#231f1c'; c.textAlign = 'left';
     c.save(); c.translate(44, 138); c.scale(0.74, 1);
     c.font = `900 112px Impact, "Arial Narrow", "Helvetica Neue", sans-serif`;
-    c.fillText('MACCHIATO', 0, 0);
+    c.fillText('MACCHIATO', 0, 0, 540); // larghezza massima: il titolo finisce prima del riquadro dell'anno e non tocca più lo stivale
     c.restore();
     c.strokeStyle = '#231f1c'; c.lineWidth = 3; c.strokeRect(470, 92, 70, 40);
     c.font = `700 26px ${SANS}`; c.fillText('1980', 477, 122);
@@ -173,13 +174,13 @@ function coasterTexture() {
     c.strokeStyle = 'rgba(255,255,255,.08)'; c.lineWidth = 3;
     for (let r = 120; r < 250; r += 12) { c.beginPath(); c.arc(256, 256, r, 0, Math.PI * 2); c.stroke(); }
     const stripes = ['#f4f0e4', '#f2c230', '#ee7d2a', '#d93a2a'];
-    c.save(); c.beginPath(); c.arc(256, 256, 105, 0, Math.PI * 2); c.clip();
-    stripes.forEach((col, i) => { c.fillStyle = col; c.fillRect(140, 150 + i * 55, 240, 55); });
+    c.translate(256, 256); c.rotate(-0.8); c.translate(-256, -256); // bande orizzontali viste dalla camera
+    c.save(); c.beginPath(); c.arc(256, 256, 132, 0, Math.PI * 2); c.clip();
+    stripes.forEach((col, i) => { c.fillStyle = col; c.fillRect(110, 124 + i * 66, 292, 66); });
     c.restore();
-    c.fillStyle = '#c4281c'; c.font = `italic 900 46px ${HAND}`; c.textAlign = 'center';
-    c.fillText('Hot Tracks', 256, 222);
-    c.fillStyle = '#111'; c.font = `700 30px ${SANS}`; c.fillText('A', 320, 300);
-    c.beginPath(); c.arc(256, 256, 8, 0, Math.PI * 2); c.fill();
+    c.fillStyle = '#c4281c'; c.font = `italic 900 44px ${HAND}`; c.textAlign = 'center';
+    c.fillText('Hot Tracks', 256, 196);
+    c.fillStyle = '#111'; c.beginPath(); c.arc(256, 256, 8, 0, Math.PI * 2); c.fill();
   });
 }
 
@@ -207,24 +208,123 @@ const BOOKS: [string, string, string, string][] = [
   ['CROMORAMA', 'Riccardo Falcinelli', '#f6cc2a', '#1a1a1a'],
 ];
 
-function spineTexture([title, author, bg, fg]: [string, string, string, string]) {
+// spessori dalla foto 4_end, nello stesso ordine di BOOKS (dal basso in alto)
+const BOOK_H = [0.34, 0.28, 0.32, 0.3, 0.24, 0.32, 0.33, 0.42, 0.5];
+
+function spineTexture([title, , bg, fg]: [string, string, string, string]) {
   return canvasTexture(1024, 112, (c) => {
     c.fillStyle = bg; c.fillRect(0, 0, 1024, 112);
-    c.fillStyle = fg;
     c.textBaseline = 'middle';
-    // segni dell'editore visibili sulle coste nella foto
-    let x0 = 40, x1 = 990;
-    if (title === 'Interaction Design') { c.fillStyle = '#c8202a'; c.fillRect(900, 0, 124, 112); x1 = 880; }
-    if (title === 'User eXperience Design') { c.fillStyle = fg; c.font = `900 30px ${SANS}`; c.textAlign = 'left'; c.fillText('HOEPLI', 40, 58); x0 = 200; }
-    c.fillStyle = fg;
-    c.font = `800 46px ${SANS}`; c.textAlign = 'left';
-    c.fillText(title, x0, 58, 680);
-    c.font = `500 26px ${SANS}`; c.textAlign = 'right';
-    c.fillText(author, x1, 58, 260);
+    const t = (s: string, x: number, size: number, w: number, align: CanvasTextAlign = 'left', weight = 800, color = fg, font = SANS, y = 58) => {
+      c.fillStyle = color; c.font = `${weight} ${size}px ${font}`; c.textAlign = align; c.fillText(s, x, y, w);
+    };
+    // testo di ogni costa come nella foto: autore, titolo, editore
+    if (title === 'CROMORAMA') { t('FALCINELLI', 40, 26, 220); t('CROMORAMA', 270, 40, 420, 'left', 500); t('EINAUDI', 990, 28, 200, 'right', 900); }
+    else if (title === 'PENSIERI LENTI E VELOCI') { t('OSCAR', 40, 20, 100, 'left', 600, '#ffe1a8'); t('DANIEL KAHNEMAN', 150, 30, 360, 'left', 800, '#ffffff'); t(title, 540, 30, 450, 'left', 700, '#3a0d12'); }
+    else if (title === 'LA CAFFETTIERA DEL MASOCHISTA') { t('NORMAN', 40, 26, 170, 'left', 700, '#b3261e'); t(title, 260, 38, 640, 'left', 600, '#2b5fa8'); t('G', 980, 36, 40, 'right', 900, '#1a1a1a'); }
+    else if (title === 'AGGUATO CREATIVO') { t('Matteo di Pascale', 40, 30, 330, 'left', 500, fg, 'Georgia, serif'); t(title, 440, 40, 540, 'left', 500); }
+    else if (title === "DON'T MAKE ME THINK") {
+      c.font = `900 56px ${SANS}`; const w1 = Math.min(560, c.measureText("DON'T MAKE ME ").width);
+      t("DON'T MAKE ME ", 40, 56, 560, 'left', 900, '#ffffff'); t('THINK', 40 + w1, 56, 240, 'left', 900, '#1a1a1a');
+      t('tecniche nuove', 990, 24, 200, 'right', 700, '#1a1a1a');
+    }
+    else if (title.startsWith('UX DESIGNER')) { t('MANUALE DI SOPRAVVIVENZA PER', 520, 22, 560, 'center', 700, '#ffffff', SANS, 34); t('UX DESIGNER', 520, 44, 560, 'center', 900, '#ffffff', SANS, 78); t('M. di Pascale', 990, 24, 200, 'right', 500, '#ffffff'); }
+    else if (title.startsWith('Oltre')) { t('Oltre il', 40, 40, 140, 'left', 500, '#ffffff'); t('DESIGN THINKING', 190, 46, 520, 'left', 800, '#4aa3ff'); t('F. Brancale', 990, 26, 220, 'right', 500, '#ffffff'); }
+    else if (title === 'User eXperience Design') { t('HOEPLI', 40, 34, 200, 'left', 900); t(title, 300, 40, 640, 'left', 500); }
+    else if (title === 'Interaction Design') { t('HELEN SHARP · YVONNE ROGERS · JENNIFER PREECE', 40, 18, 340, 'left', 600); t(title, 420, 54, 460, 'left', 900); c.fillStyle = '#d8283a'; c.fillRect(900, 0, 124, 112); t('APOGEO', 962, 26, 110, 'center', 900, '#ffffff'); }
+    else t(title, 40, 46, 900);
+  });
+}
+
+// copertina chiara del libro in cima: titolo grande su tre righe (disegno semplice, non la copertina vera)
+function topCoverTexture() {
+  return canvasTexture(512, 360, (c) => {
+    c.fillStyle = '#f4f1e8'; c.fillRect(0, 0, 512, 360);
+    c.fillStyle = '#d9542b'; c.textAlign = 'center'; c.textBaseline = 'middle';
+    c.save(); c.translate(270, 215); c.rotate(-0.08);
+    c.font = `900 66px ${SANS}`;
+    ['CRO', 'MO', 'RAMA'].forEach((r, i) => c.fillText(r, 0, (i - 1) * 64));
+    c.restore();
+    c.fillStyle = '#1a1a1a'; c.textAlign = 'left'; c.font = `600 20px ${SANS}`; c.fillText('FALCINELLI', 30, 40);
   });
 }
 
 /* ---------- Oggetti ---------- */
+
+/** Scolpisce un corpo da capsule ed ellissoidi fusi in un'unica superficie ("surface nets"): un solo pezzo, senza intersezioni.
+ *  caps: [ax,ay,az,bx,by,bz,r1,r2]; ells: [cx,cy,cz,rx,ry,rz]; k = quanto si fondono i pezzi; jitter = sfasamento dei vertici. */
+function sculpt(caps: number[][], ells: number[][], o: { h: number; x0: number; y0: number; z0: number; nx: number; ny: number; nz: number; k: number; jitter: number; smooth?: boolean }): THREE.BufferGeometry {
+    const smin = (p: number, q: number, k: number) => { const h = Math.max(k - Math.abs(p - q), 0) / k; return Math.min(p, q) - h * h * k * 0.25; };
+    const sdf = (x: number, y: number, z: number) => {
+      let d = 1e9;
+      for (const c of caps) {
+        const pax = x - c[0], pay = y - c[1], paz = z - c[2], bx = c[3] - c[0], by = c[4] - c[1], bz = c[5] - c[2];
+        const t = Math.min(1, Math.max(0, (pax * bx + pay * by + paz * bz) / (bx * bx + by * by + bz * bz)));
+        d = smin(d, Math.hypot(pax - bx * t, pay - by * t, paz - bz * t) - (c[6] + (c[7] - c[6]) * t), o.k);
+      }
+      for (const e of ells) {
+        const qx = (x - e[0]) / e[3], qy = (y - e[1]) / e[4], qz = (z - e[2]) / e[5];
+        const k0 = Math.hypot(qx, qy, qz), k1 = Math.hypot(qx / e[3], qy / e[4], qz / e[5]);
+        d = smin(d, k1 > 1e-6 ? (k0 * (k0 - 1)) / k1 : -0.1, o.k);
+      }
+      return d;
+    };
+    // reticolo a "surface nets": un vertice per cella che attraversa la superficie
+    const { h, x0, y0, z0, nx, ny, nz } = o, sx = nx + 1, sy = ny + 1, sz = nz + 1;
+    const F = new Float32Array(sx * sy * sz);
+    for (let k = 0; k < sz; k++) for (let j = 0; j < sy; j++) for (let i = 0; i < sx; i++) F[i + sx * (j + sy * k)] = sdf(x0 + i * h, y0 + j * h, z0 + k * h);
+    const at = (i: number, j: number, k: number) => F[i + sx * (j + sy * k)];
+    const vid = new Int32Array(nx * ny * nz).fill(-1), P: number[] = [];
+    const EDG = [[0, 1], [2, 3], [4, 5], [6, 7], [0, 2], [1, 3], [4, 6], [5, 7], [0, 4], [1, 5], [2, 6], [3, 7]];
+    for (let k = 0; k < nz; k++) for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
+      const v: number[] = [];
+      for (let c = 0; c < 8; c++) v.push(at(i + (c & 1), j + ((c >> 1) & 1), k + ((c >> 2) & 1)));
+      let sx2 = 0, sy2 = 0, sz2 = 0, n = 0;
+      for (const [p0, p1] of EDG) if ((v[p0] < 0) !== (v[p1] < 0)) {
+        const t = v[p0] / (v[p0] - v[p1]);
+        sx2 += (p0 & 1) + t * ((p1 & 1) - (p0 & 1)); sy2 += ((p0 >> 1) & 1) + t * (((p1 >> 1) & 1) - ((p0 >> 1) & 1)); sz2 += ((p0 >> 2) & 1) + t * (((p1 >> 2) & 1) - ((p0 >> 2) & 1)); n++;
+      }
+      if (!n) continue;
+      vid[i + nx * (j + ny * k)] = P.length / 3;
+      const jt = (m: number) => ((Math.sin((i * 12.9898 + j * 78.233 + k * 37.719 + m) * 43758.5453) % 1) + 1) % 1 - 0.5; // piccolo sfasamento fisso: facce irregolari come in una stampa
+      P.push(x0 + (i + sx2 / n) * h + jt(0) * o.jitter, y0 + (j + sy2 / n) * h + jt(1) * o.jitter, z0 + (k + sz2 / n) * h + jt(2) * o.jitter);
+    }
+    const NN = [nx, ny, nz], I: number[] = [];
+    for (let k = 0; k < sz; k++) for (let j = 0; j < sy; j++) for (let i = 0; i < sx; i++) for (let a = 0; a < 3; a++) {
+      const p = [i, j, k], q = [i, j, k]; q[a]++;
+      if (q[a] > NN[a]) continue;
+      const u = (a + 1) % 3, w = (a + 2) % 3;
+      if (p[u] < 1 || p[u] > NN[u] - 1 || p[w] < 1 || p[w] > NN[w] - 1) continue;
+      const f0 = at(p[0], p[1], p[2]), f1 = at(q[0], q[1], q[2]);
+      if ((f0 < 0) === (f1 < 0)) continue;
+      const cell = (du: number, dw: number) => { const c = [p[0], p[1], p[2]]; c[u] -= du; c[w] -= dw; return vid[c[0] + nx * (c[1] + ny * c[2])]; };
+      const c00 = cell(1, 1), c10 = cell(0, 1), c11 = cell(0, 0), c01 = cell(1, 0);
+      if (c00 < 0 || c10 < 0 || c11 < 0 || c01 < 0) continue;
+      if (f0 < 0) I.push(c00, c10, c11, c00, c11, c01); else I.push(c00, c11, c10, c00, c01, c11);
+    }
+    // superficie liscia: porta ogni vertice sulla superficie esatta e prende le normali dal campo di distanze
+    const N: number[] = [];
+    if (o.smooth) {
+      const e = 0.01;
+      const grad = (x: number, y: number, z: number): [number, number, number] => {
+        const gx = sdf(x + e, y, z) - sdf(x - e, y, z), gy = sdf(x, y + e, z) - sdf(x, y - e, z), gz = sdf(x, y, z + e) - sdf(x, y, z - e);
+        const l = Math.hypot(gx, gy, gz) || 1;
+        return [gx / l, gy / l, gz / l];
+      };
+      for (let v = 0; v < P.length; v += 3) {
+        for (let it = 0; it < 2; it++) {
+          const d = sdf(P[v], P[v + 1], P[v + 2]);
+          const n = grad(P[v], P[v + 1], P[v + 2]);
+          P[v] -= n[0] * d; P[v + 1] -= n[1] * d; P[v + 2] -= n[2] * d;
+        }
+        N.push(...grad(P[v], P[v + 1], P[v + 2]));
+      }
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setIndex(I);
+    if (o.smooth) g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); else g.computeVertexNormals();
+  return g;
+}
 
 export function buildProps({ scene, mat, shadowed, pickable, anchor }: PropsCtx): Props {
   const add = <T extends THREE.Object3D>(o: T, id?: string) => { shadowed(o); if (id) pickable(o, id); scene.add(o); return o; };
@@ -303,7 +403,7 @@ export function buildProps({ scene, mat, shadowed, pickable, anchor }: PropsCtx)
   handPivot.add(arm, thumb);
   hand.add(plinth, handBack, handPivot);
   hand.userData.pivot = handPivot;
-  hand.position.set(3.61, 0, -1.93);
+  hand.position.set(3.61, 0, -0.5);
   hand.scale.setScalar(1.15); // altezza misurata sulla foto
   hand.name = 'mano';
   add(hand, 'mano');
@@ -312,81 +412,238 @@ export function buildProps({ scene, mat, shadowed, pickable, anchor }: PropsCtx)
      Sotto un visore bianco opaco con i bracci rigidi; sopra, appoggiato inclinato, un visore
      con il frontale in vetro nero curvo, gli attacchi bianchi e la fascia in maglia a coste */
   const headset = new THREE.Group();
-  const whitePlastic = mat(0xecebe8, 0.55);
-  // visore bianco
+  const whitePlastic = mat(0xd3d5d8, 0.75);
+  // visore bianco (dalle foto di riferimento): guscio ovale, linea di giunzione grigia, tre feritoie con le lenti,
+  // appoggi laterali per le fasce e cuscino in tessuto grigio scuro dietro. Nessun simbolo sul fronte (niente marchi).
   const quest = new THREE.Group();
-  const qBody = new THREE.Mesh(new RoundedBoxGeometry(2.0, 1.05, 1.0, 6, 0.38), whitePlastic);
-  qBody.position.set(0, 0.53, -0.05);
-  const cushion = new THREE.Mesh(new RoundedBoxGeometry(1.8, 0.82, 0.36, 4, 0.14), mat(0x1d1d1f, 0.9));
-  cushion.position.set(0, 0.52, -0.6);
-  quest.add(qBody, cushion);
-  for (const sx of [-0.78, 0.78]) {
-    const dot = new THREE.Mesh(new THREE.CircleGeometry(0.035, 16), mat(0x222222, 0.4));
-    dot.position.set(sx, 0.78, 0.455);
-    quest.add(dot);
+  const qWhite = mat(0xe5e6e7, 0.5);
+  const pill = new THREE.Shape(); // ovale squadrato morbido (superellisse) 1,8 x 0,84; con il bordo morbido diventa 2,0 x 1,04
+  { const A = 0.9, B = 0.42, N = 2.8, K = 120;
+    for (let k = 0; k <= K; k++) {
+      const t = (k / K) * Math.PI * 2, cs = Math.cos(t), sn = Math.sin(t);
+      const x = A * Math.sign(cs) * Math.pow(Math.abs(cs), 2 / N), y = B * Math.sign(sn) * Math.pow(Math.abs(sn), 2 / N);
+      if (k === 0) pill.moveTo(x, y); else pill.lineTo(x, y);
+    } }
+  const bodyGeo = new THREE.ExtrudeGeometry(pill, { depth: 0.5, bevelEnabled: true, bevelThickness: 0.12, bevelSize: 0.1, bevelSegments: 10, curveSegments: 40 });
+  bodyGeo.translate(0, 0, -0.25);
+  { // forma a sasso come nelle foto: fianchi che si stringono verso dietro e frontale leggermente bombato
+    bodyGeo.deleteAttribute('uv'); bodyGeo.deleteAttribute('normal');
+    const pos = bodyGeo.getAttribute('position');
+    for (let k = 0; k < pos.count; k++) {
+      let x = pos.getX(k), y = pos.getY(k), z = pos.getZ(k);
+      const t = Math.min(1, Math.max(0, (0.2 - z) / 0.57)), f = 1 - 0.12 * t * t * (3 - 2 * t);
+      x *= f; y *= f;
+      if (z > 0.2) z += 0.05 * Math.max(0, 1 - (x / 1.0) ** 2 - (y / 0.52) ** 2);
+      pos.setXYZ(k, x, y, z);
+    }
   }
+  const bodyMerged = toCreasedNormals(bodyGeo, 0.9); // normali morbide dentro lo smusso
+  const qBody = new THREE.Mesh(bodyMerged, qWhite);
+  qBody.position.set(0, 0.53, 0);
+  qBody.userData.noReceive = true; // sul bordo curvo l'ombra su se stessa lascia puntini
+  const cushion = new THREE.Mesh(new RoundedBoxGeometry(1.8, 0.92, 0.42, 6, 0.22), mat(0x3b3c40, 0.95));
+  cushion.position.set(0, 0.52, -0.56);
+  quest.add(qBody, cushion);
+  const faceTex = canvasTexture(1024, 472, (c) => {
+    c.clearRect(0, 0, 1024, 472);
+    c.strokeStyle = '#a9acb1'; c.lineWidth = 4; // giunzione sottile tra frontale e fianchi, vicina al bordo
+    c.beginPath();
+    for (let k = 0; k <= 120; k++) {
+      const t = (k / 120) * Math.PI * 2, cs = Math.cos(t), sn = Math.sin(t);
+      const x = 512 + 498 * Math.sign(cs) * Math.pow(Math.abs(cs), 2 / 2.8), y = 236 + 224 * Math.sign(sn) * Math.pow(Math.abs(sn), 2 / 2.8);
+      if (k === 0) c.moveTo(x, y); else c.lineTo(x, y);
+    }
+    c.closePath(); c.stroke();
+    for (const [i, px] of [-1, 0, 1].entries()) {
+      const cx = 512 + px * 209, cy = 336; // tre feritoie, nella parte bassa del frontale
+      c.fillStyle = '#f4f5f6'; c.beginPath(); c.roundRect(cx - 47, cy - 74, 94, 148, 47); c.fill(); // bordo bianco rialzato
+      c.strokeStyle = '#d3d5d8'; c.lineWidth = 2; c.stroke();
+      const g = c.createLinearGradient(0, cy - 64, 0, cy + 64); // interno: sopra grigio, sotto nero
+      g.addColorStop(0, '#74777d'); g.addColorStop(0.5, '#4a4c51'); g.addColorStop(0.52, '#15161a'); g.addColorStop(1, '#0a0a0c');
+      c.fillStyle = g; c.beginPath(); c.roundRect(cx - 36, cy - 64, 72, 128, 36); c.fill();
+      c.fillStyle = '#050506'; c.beginPath(); c.arc(cx, cy + 32, 20, 0, Math.PI * 2); c.fill(); // lente in basso
+      c.strokeStyle = '#3c3e44'; c.lineWidth = 3; c.stroke();
+      c.fillStyle = 'rgba(190,200,230,0.55)'; c.beginPath(); c.arc(cx - 6, cy + 25, 4, 0, Math.PI * 2); c.fill();
+      if (i !== 1) { c.strokeStyle = '#a3a6ac'; c.lineWidth = 3; c.beginPath(); c.arc(cx, cy - 32, 14, 0, Math.PI * 2); c.stroke(); c.fillStyle = '#5f6268'; c.beginPath(); c.arc(cx, cy - 32, 7, 0, Math.PI * 2); c.fill(); } // lente in alto (non nella feritoia centrale)
+      else { c.fillStyle = '#2a2b2f'; c.beginPath(); c.arc(cx, cy - 44, 3.5, 0, Math.PI * 2); c.fill(); }
+    }
+  }, 0);
+  const faceGeo = new THREE.PlaneGeometry(1.78, 0.82, 36, 18);
+  { const fp = faceGeo.getAttribute('position'); for (let k = 0; k < fp.count; k++) fp.setZ(k, 0.05 * Math.max(0, 1 - (fp.getX(k) / 1.0) ** 2 - (fp.getY(k) / 0.52) ** 2)); faceGeo.computeVertexNormals(); }
+  const face = new THREE.Mesh(faceGeo, new THREE.MeshStandardMaterial({ map: faceTex, transparent: true, roughness: 0.45, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
+  face.position.set(0, 0.53, 0.378);
+  quest.add(face);
+  const sideDot = mat(0x25272b, 0.4);
   for (const side of [-1, 1]) {
-    const arm = new THREE.Mesh(new RoundedBoxGeometry(0.1, 0.34, 1.05, 3, 0.05), whitePlastic);
-    arm.position.set(side * 0.98, 0.55, -0.85);
-    arm.rotation.set(-0.5, side * 0.1, 0); // il braccio rigido scende verso il retro
-    quest.add(arm);
+    // appoggio laterale per la fascia (bianco, tondo) e fascia piatta che parte verso dietro
+    const ear = new THREE.Mesh(new RoundedBoxGeometry(0.2, 0.7, 0.52, 5, 0.09), qWhite);
+    ear.position.set(side * 1.06, 0.53, -0.1);
+    const dot = new THREE.Mesh(new THREE.CircleGeometry(0.035, 16), sideDot);
+    dot.position.set(side * 1.0, 0.3, 0.28);
+    dot.rotation.y = side * Math.PI / 2;
+    quest.add(ear, dot);
+  }
+  // fascia in tessuto: nastro piatto che parte dagli appoggi laterali e gira dietro, da un lato all'altro
+  { const rx = 1.14, rz = 1.45, cz = -0.2, cy = 0.5, hw = 0.17, ht = 0.03, N = 80, P: number[] = [], I: number[] = [];
+    const sec: [number, number][] = [[-1, -1], [1, -1], [1, 1], [-1, 1]];
+    for (let i = 0; i <= N; i++) {
+      const t = (i / N) * Math.PI, cx = rx * Math.cos(t), cz2 = cz - rz * Math.sin(t);
+      const nx = Math.cos(t) / rx, nz = -Math.sin(t) / rz, nl = Math.hypot(nx, nz);
+      for (const [a, b] of sec) P.push(cx + (nx / nl) * a * ht, cy + b * hw, cz2 + (nz / nl) * a * ht);
+    }
+    for (let i = 0; i < N; i++) for (let j = 0; j < 4; j++) {
+      const a0 = i * 4 + j, a1 = i * 4 + ((j + 1) % 4), b0 = a0 + 4, b1 = a1 + 4;
+      I.push(a0, b0, a1, b0, b1, a1);
+    }
+    const bg = new THREE.BufferGeometry(); bg.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); bg.setIndex(I); bg.computeVertexNormals();
+    const band = new THREE.Mesh(bg, new THREE.MeshStandardMaterial({ color: 0xdcdde0, roughness: 0.92, side: THREE.DoubleSide }));
+    quest.add(band);
   }
 
   // visore con il frontale in vetro, appoggiato sopra e inclinato all'indietro
   const glassSet = new THREE.Group();
   // maschera: profilo dagli angoli molto arrotondati, bordi a cuscino e curvata ai lati per avvolgere il viso
-  const goggle = (w: number, h: number, r: number, depth: number, bevel: number, wrap: number) => {
+  const refine = (src: THREE.BufferGeometry, maxEdge: number) => {
+    // spezza in quattro i triangoli con un lato più lungo di maxEdge (posizioni e uv), così la curvatura resta liscia
+    let P = Array.from(src.toNonIndexed().attributes.position.array as ArrayLike<number>);
+    let U = Array.from(src.toNonIndexed().attributes.uv.array as ArrayLike<number>);
+    for (let it = 0; it < 5; it++) {
+      const P2: number[] = [], U2: number[] = [];
+      let split = false;
+      for (let t = 0; t < P.length; t += 9) {
+        const v = [0, 1, 2].map((k) => new THREE.Vector3(P[t + k * 3], P[t + k * 3 + 1], P[t + k * 3 + 2]));
+        const u = [0, 1, 2].map((k) => new THREE.Vector2(U[(t / 3) * 2 + k * 2], U[(t / 3) * 2 + k * 2 + 1]));
+        const long = Math.max(v[0].distanceTo(v[1]), v[1].distanceTo(v[2]), v[2].distanceTo(v[0]));
+        const push = (a: THREE.Vector3, b: THREE.Vector3, c: THREE.Vector3, ua: THREE.Vector2, ub: THREE.Vector2, uc: THREE.Vector2) => {
+          P2.push(a.x, a.y, a.z, b.x, b.y, b.z, c.x, c.y, c.z); U2.push(ua.x, ua.y, ub.x, ub.y, uc.x, uc.y);
+        };
+        if (long <= maxEdge) { push(v[0], v[1], v[2], u[0], u[1], u[2]); continue; }
+        split = true;
+        const m = [v[0].clone().lerp(v[1], 0.5), v[1].clone().lerp(v[2], 0.5), v[2].clone().lerp(v[0], 0.5)];
+        const mu = [u[0].clone().lerp(u[1], 0.5), u[1].clone().lerp(u[2], 0.5), u[2].clone().lerp(u[0], 0.5)];
+        push(v[0], m[0], m[2], u[0], mu[0], mu[2]); push(m[0], v[1], m[1], mu[0], u[1], mu[1]);
+        push(m[2], m[1], v[2], mu[2], mu[1], u[2]); push(m[0], m[1], m[2], mu[0], mu[1], mu[2]);
+      }
+      P = P2; U = U2;
+      if (!split) break;
+    }
+    const out = new THREE.BufferGeometry();
+    out.setAttribute('position', new THREE.Float32BufferAttribute(P, 3));
+    out.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2));
+    return out;
+  };
+  const goggle = (w: number, h: number, r: number, depth: number, bevel: number, wrap: number, notch = 0) => {
     const sh = new THREE.Shape();
     const x0 = -w / 2, y0 = -h / 2;
     sh.moveTo(x0 + r, y0);
+    if (notch) { sh.lineTo(-0.3, y0); sh.quadraticCurveTo(0, y0 + notch * 2, 0.3, y0); } // incavo per il naso
     sh.lineTo(-x0 - r, y0); sh.quadraticCurveTo(-x0, y0, -x0, y0 + r);
     sh.lineTo(-x0, -y0 - r); sh.quadraticCurveTo(-x0, -y0, -x0 - r, -y0);
     sh.lineTo(x0 + r, -y0); sh.quadraticCurveTo(x0, -y0, x0, -y0 - r);
     sh.lineTo(x0, y0 + r); sh.quadraticCurveTo(x0, y0, x0 + r, y0);
-    const g = new THREE.ExtrudeGeometry(sh, { depth, bevelEnabled: true, bevelThickness: bevel, bevelSize: bevel * 0.8, bevelSegments: 6, curveSegments: 16 });
+    let g: THREE.BufferGeometry = new THREE.ExtrudeGeometry(sh, { depth, bevelEnabled: true, bevelThickness: bevel, bevelSize: bevel * 0.8, bevelSegments: 6, curveSegments: 16 });
     g.translate(0, 0, -depth / 2);
+    g = refine(g, 0.1);
     const pos = g.attributes.position as THREE.BufferAttribute;
     for (let i = 0; i < pos.count; i++) { const x = pos.getX(i) / (w / 2); pos.setZ(i, pos.getZ(i) - wrap * x * x); }
+    g = mergeVertices(g, 1e-4);
     g.computeVertexNormals();
     return g;
   };
-  const seal = new THREE.Mesh(goggle(1.7, 0.7, 0.3, 0.3, 0.08, 0.22), mat(0xe1e2e0, 0.7));
+  const seal = new THREE.Mesh(goggle(1.78, 0.74, 0.32, 0.5, 0.1, 0.22, 0.1), mat(0xc4c6c9, 0.95));
   seal.position.z = -0.26;
-  const frameRing = new THREE.Mesh(goggle(1.9, 0.86, 0.38, 0.06, 0.08, 0.26), mat(0xd5d7da, 0.25, { metalness: 0.6 }));
-  const glass = new THREE.Mesh(goggle(1.84, 0.8, 0.36, 0.06, 0.12, 0.26),
-    new THREE.MeshPhysicalMaterial({ color: 0x0a0b0d, roughness: 0.04, metalness: 0.3, clearcoat: 1, clearcoatRoughness: 0.03, envMapIntensity: 3 }));
+  const frameRing = new THREE.Mesh(goggle(2.02, 0.94, 0.4, 0.06, 0.08, 0.27, 0.14), mat(0xc9ccd0, 0.28, { metalness: 0.7 }));
+  // vetro: nero profondo, fascia di riflesso chiara in alto e piccole lenti agli angoli in basso (come nel modello)
+  const glassTex = canvasTexture(512, 224, (c) => {
+    const g = c.createLinearGradient(0, 0, 0, 224);
+    g.addColorStop(0, '#07080d'); g.addColorStop(0.5, '#020204'); g.addColorStop(1, '#050609');
+    c.fillStyle = g; c.fillRect(0, 0, 512, 224);
+    const hl = c.createLinearGradient(0, 14, 0, 50); // fascia di luce morbida lungo il bordo alto
+    hl.addColorStop(0, 'rgba(165,175,205,0.75)'); hl.addColorStop(1, 'rgba(165,175,205,0)');
+    c.fillStyle = hl; c.beginPath(); c.roundRect(70, 14, 372, 36, 18); c.fill();
+    for (const [x, y, r] of [[78, 170, 11], [150, 190, 12], [188, 196, 11], [324, 196, 11], [362, 190, 12], [434, 170, 11]]) { // lenti dei sensori
+      c.fillStyle = '#12131c'; c.beginPath(); c.arc(x, y, r, 0, Math.PI * 2); c.fill();
+      c.strokeStyle = 'rgba(70,74,96,0.4)'; c.lineWidth = 2; c.stroke();
+      c.fillStyle = 'rgba(160,170,210,0.25)'; c.beginPath(); c.arc(x - 3, y - 3, 1.5, 0, Math.PI * 2); c.fill();
+    }
+  }, 0);
+  glassTex.wrapS = glassTex.wrapT = THREE.ClampToEdgeWrapping;
+  glassTex.repeat.set(1 / 1.9, 1 / 0.84); glassTex.offset.set(0.5, 0.5); // la forma è in unità: la texture la copre tutta
+  const glass = new THREE.Mesh(goggle(1.9, 0.84, 0.38, 0.06, 0.12, 0.27, 0.12),
+    new THREE.MeshPhysicalMaterial({ map: glassTex, color: 0xffffff, roughness: 0.06, metalness: 0.2, clearcoat: 1, clearcoatRoughness: 0.03, envMapIntensity: 1.2 }));
   glass.position.z = 0.07;
   glassSet.add(seal, frameRing, glass);
-  for (const side of [-1, 1]) {
-    const band = new THREE.Mesh(new RoundedBoxGeometry(0.1, 0.24, 0.7, 3, 0.04), whitePlastic);
-    band.position.set(side * 0.93, 0, -0.5);
-    const button = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.13, 0.08, 24), whitePlastic);
-    button.rotation.z = Math.PI / 2;
-    button.position.set(side * 0.99, 0, -0.32);
-    glassSet.add(band, button);
-  }
-  // fascia in maglia a coste che ricade dietro
+  // tasto sul bordo alto e ghiera sul lato destro, in alluminio (solo forme, nessun marchio)
+  const alu = new THREE.MeshStandardMaterial({ color: 0xcfd1d4, roughness: 0.3, metalness: 0.6 });
+  const topBtn = new THREE.Mesh(new RoundedBoxGeometry(0.32, 0.07, 0.14, 3, 0.03), alu);
+  topBtn.position.set(-0.6, 0.5, -0.02);
+  topBtn.rotation.x = 0.1;
+  const crown = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, 0.12, 24), alu);
+  crown.rotation.z = Math.PI / 2;
+  crown.position.set(0.98, 0.3, -0.08);
+  glassSet.add(topBtn, crown);
+  // cuscino in tessuto grigio dietro la cornice, con il bordo scuro in fondo
+  const rimBack = new THREE.Mesh(goggle(1.82, 0.78, 0.34, 0.06, 0.04, 0.2, 0.1), mat(0x8d9094, 0.9));
+  rimBack.position.z = -0.78;
+  glassSet.add(rimBack);
+  // fascia a coste (anello imbottito che gira dietro), barre bianche con tampone e rotella
   const knit = canvasTexture(256, 32, (c) => {
-    c.fillStyle = '#8c8f93'; c.fillRect(0, 0, 256, 32);
-    c.fillStyle = '#5f6266';
-    for (let x = 0; x < 256; x += 16) c.fillRect(x, 0, 7, 32);
+    c.fillStyle = '#9ea1a6'; c.fillRect(0, 0, 256, 32);
+    for (let x = 0; x < 256; x += 16) { // ogni costa è un cilindro: chiaro al centro, scuro ai lati
+      const g = c.createLinearGradient(x, 0, x + 16, 0);
+      g.addColorStop(0, '#a4a7ab'); g.addColorStop(0.5, '#dcdee1'); g.addColorStop(1, '#a4a7ab');
+      c.fillStyle = g; c.fillRect(x, 0, 16, 32);
+    }
+    c.fillStyle = '#e8742c';
+    for (let x = 0; x < 256; x += 16) c.fillRect(x + 6, 15, 4, 3); // puntini di cucitura arancioni
   }, 6);
   knit.wrapS = THREE.RepeatWrapping;
-  knit.repeat.set(16, 1);
-  const knitBand = new THREE.Mesh(new THREE.TorusGeometry(0.8, 0.12, 10, 48, Math.PI),
-    new THREE.MeshPhysicalMaterial({ map: knit, roughness: 0.95, sheen: 0.6, sheenColor: new THREE.Color(0xffffff) }));
-  knitBand.rotation.x = -Math.PI / 2;
-  knitBand.position.z = -0.7;
-  knitBand.scale.set(1.12, 0.62, 1);
+  knit.repeat.set(1, 1);
+  // nastro imbottito: mezza ellisse dietro, da una rotella all'altra; sezione ovale (larga e sottile)
+  const ribbon = (rx: number, rz: number, cz: number, halfW: number, halfT: number) => {
+    const N = 96, M = 16, P: number[] = [], U: number[] = [], I: number[] = [];
+    for (let i = 0; i <= N; i++) {
+      const t = (i / N) * Math.PI;
+      const cx = rx * Math.cos(t), cy = 0.02, czz = cz - rz * Math.sin(t);
+      const nx = Math.cos(t) / rx, nz = -Math.sin(t) / rz, nl = Math.hypot(nx, nz); // normale verso l'esterno dell'ellisse
+      for (let j = 0; j <= M; j++) {
+        const f = (j / M) * Math.PI * 2;
+        const ox = (nx / nl) * Math.sin(f) * halfT, oz = (nz / nl) * Math.sin(f) * halfT, oy = Math.cos(f) * halfW;
+        P.push(cx + ox, cy + oy, czz + oz); U.push(i / N, j / M);
+      }
+    }
+    for (let i = 0; i < N; i++) for (let j = 0; j < M; j++) {
+      const a0 = i * (M + 1) + j, b0 = a0 + M + 1;
+      I.push(a0, b0, a0 + 1, b0, b0 + 1, a0 + 1);
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3));
+    g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2));
+    g.setIndex(I); g.computeVertexNormals();
+    return g;
+  };
+  const knitBand = new THREE.Mesh(ribbon(1.06, 1.05, -1.62, 0.27, 0.09),
+    new THREE.MeshStandardMaterial({ map: knit, color: 0xffffff, roughness: 1, side: THREE.DoubleSide }));
   glassSet.add(knitBand);
-  glassSet.position.set(0.05, 1.38, 0.0); // appoggiato sul visore bianco
+  const dialMat = mat(0xe9eaec, 0.5);
+  for (const side of [-1, 1]) {
+    const arm = new THREE.Mesh(new RoundedBoxGeometry(0.16, 0.3, 1.5, 4, 0.07), whitePlastic);
+    arm.position.set(side * 0.97, 0.02, -0.85);
+    const pad = new THREE.Mesh(new RoundedBoxGeometry(0.26, 0.44, 0.72, 4, 0.12), whitePlastic);
+    pad.position.set(side * 1.04, 0.03, -0.85);
+    const dial = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.3, 0.1, 48), dialMat);
+    dial.rotation.z = Math.PI / 2;
+    dial.position.set(side * 1.06, 0.02, -1.62);
+    glassSet.add(arm, pad, dial);
+  }
+  glassSet.position.set(0, 1.47, -0.3); // come nella foto 5_end: dritto sopra il Quest, inclinato all'indietro, poggiato sul corpo bianco
   glassSet.scale.setScalar(0.85);
-  glassSet.rotation.set(-0.62, -0.3, 0.05);
+  glassSet.rotation.set(-0.5, 0, 0);
 
   headset.add(quest, glassSet);
-  headset.position.set(6.3, 0, -1.4);
+  headset.position.set(6.3, 0, 0.55); // avanti, così le fasce dietro restano fuori dal muro
   headset.scale.setScalar(1.25);
-  headset.rotation.y = 0.32; // di tre quarti, con il frontale verso destra come nella foto
+  headset.rotation.y = 0.2; // quasi frontale, leggermente verso destra come nella foto
   headset.name = 'visore';
   add(headset, 'visore');
   anchor(headset, 'visore', 1.1, 2.0, 0.4);
@@ -400,50 +657,73 @@ export function buildProps({ scene, mat, shadowed, pickable, anchor }: PropsCtx)
   };
 
   /* Sottobicchiere a forma di vinile */
-  const coaster = new THREE.Mesh(new THREE.CylinderGeometry(0.62, 0.62, 0.06, 48), [
-    mat(0x111111, 0.4), new THREE.MeshStandardMaterial({ map: coasterTexture(), roughness: 0.35 }), mat(0x111111, 0.4),
+  const coaster = new THREE.Mesh(new THREE.CylinderGeometry(0.56, 0.56, 0.08, 48), [
+    mat(0x151515, 0.7), new THREE.MeshStandardMaterial({ map: coasterTexture(), roughness: 0.6 }), mat(0x151515, 0.7),
   ]);
-  coaster.position.set(4.55, 0.03, -0.55); // davanti al visore, come nella foto
+  coaster.position.set(4.42, 0.04, 1.1); // lasciato davanti al visore, verso il bordo della scrivania
   coaster.name = 'vinile';
   add(coaster, 'vinile');
-  anchor(coaster, 'vinile', 0, 0.17, 0);
+  anchor(coaster, 'vinile', 0, 0.18, 0);
+
+  /* Cavo bianco sottile: esce dal visore, scende sul mobile e arriva al sottobicchiere (come nella foto) */
+  headset.updateMatrixWorld(true);
+  const cStart = headset.localToWorld(new THREE.Vector3(-0.6, 0.12, 0.36)); // esce dal davanti del visore
+  const cEnd = coaster.position.clone();
+  const cDir = cStart.clone().sub(cEnd); cDir.y = 0; cDir.normalize();
+  cEnd.addScaledVector(cDir, 0.58).y = 0.07; // si ferma sul bordo del vinile
+  const cMid1 = cStart.clone().lerp(cEnd, 0.35); cMid1.y = 0.04;
+  const cMid2 = cStart.clone().lerp(cEnd, 0.7); cMid2.y = 0.035;
+  const cablePath = new THREE.CatmullRomCurve3([cStart, cMid1, cMid2, cEnd]);
+  const cable = new THREE.Mesh(new THREE.TubeGeometry(cablePath, 24, 0.025, 6, false), mat(0xf2f2f0, 0.5));
+  cable.name = 'cavo-visore';
+  add(cable);
 
   /* Divano arancione con i personaggi Dexin */
   const sofa = new THREE.Group();
   const orange = mat(0xff8a1e, 0.55);
   const seat = new THREE.Mesh(new RoundedBoxGeometry(3.4, 0.5, 1.3, 4, 0.14), orange);
   seat.position.y = 0.35;
-  const back = new THREE.Mesh(new RoundedBoxGeometry(3.4, 1.1, 0.4, 4, 0.14), orange);
-  back.position.set(0, 0.95, -0.48);
+  const back = new THREE.Mesh(new RoundedBoxGeometry(3.4, 1.0, 0.5, 5, 0.18), orange);
+  back.position.set(0, 0.9, -0.5);
   const trim = new THREE.Mesh(new THREE.BoxGeometry(3.2, 0.1, 0.02), mat(0x5a3f2b, 0.6));
   trim.position.set(0, 0.22, 0.66);
   for (const side of [-1, 1]) {
-    const arm = new THREE.Mesh(new RoundedBoxGeometry(0.4, 0.75, 1.3, 4, 0.14), orange);
-    arm.position.set(side * 1.62, 0.48, 0);
+    const arm = new THREE.Mesh(new RoundedBoxGeometry(0.55, 0.85, 1.4, 5, 0.2), orange);
+    arm.position.set(side * 1.7, 0.52, 0);
     sofa.add(arm);
   }
   const plaque = new THREE.Mesh(new THREE.PlaneGeometry(1.6, 0.4), new THREE.MeshStandardMaterial({ map: plaqueTexture(), roughness: 0.4 }));
   plaque.position.set(0, 0.36, 0.66);
-  sofa.add(seat, back, trim, plaque);
-  sofa.position.set(9.47, 0, -1.03);
-  sofa.scale.setScalar(0.95);
+  const rimMat = mat(0xd9690c, 0.6);
+  const rim = new THREE.Mesh(new RoundedBoxGeometry(3.2, 0.1, 0.46, 3, 0.04), rimMat);
+  rim.position.set(0, 1.42, -0.5);
+  const slotMat = mat(0x6b2f06, 0.8);
+  for (const sx of [-0.95, 0, 0.95]) {
+    const slot = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.04, 0.12), slotMat);
+    slot.position.set(sx, 1.48, -0.5);
+    sofa.add(slot);
+  }
+  sofa.add(seat, back, trim, plaque, rim);
+  sofa.position.set(10.1, 0, 0.85); // come nella foto 5_end: staccato dal Quest, in avanti, prima dell'omino e dei libri
+  sofa.scale.setScalar(1.05);
+  sofa.rotation.y = -0.3; // girato: il lato destro è più vicino alla camera, come nella foto
   sofa.name = 'divano';
   add(sofa, 'divano');
   anchor(sofa, 'zone:team', 0.4, 2.6, 0.1);
 
-  // tre personaggi: due "chibi" e la pianta dello studio. Le teste sono su un perno, per dondolare.
+  // tre personaggi "chibi" seduti sul divano. Le teste sono su un perno, per dondolare.
   const heads: Record<string, THREE.Object3D> = {};
   const skin = mat(0xf5c9a8, 0.6);
-  const person = (id: string, x: number, hairColor: number, shirt: number, longHair: boolean) => {
+  const person = (id: string, x: number, hairColor: number, shirt: number, longHair: boolean, glasses = false) => {
     const g = new THREE.Group();
     const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.26, 0.3, 6, 16), mat(shirt, 0.6));
     body.position.y = 0.32;
     const pivot = new THREE.Group();
     pivot.position.y = 0.65;
-    const head = new THREE.Mesh(new THREE.SphereGeometry(0.42, 32, 24), skin);
-    head.position.y = 0.38;
-    const hair = new THREE.Mesh(new THREE.SphereGeometry(0.45, 32, 16, 0, Math.PI * 2, 0, Math.PI * 0.55), mat(hairColor, 0.5));
-    hair.position.y = 0.42;
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.5, 32, 24), skin);
+    head.position.y = 0.42;
+    const hair = new THREE.Mesh(new THREE.SphereGeometry(0.54, 32, 16, 0, Math.PI * 2, 0, Math.PI * 0.55), mat(hairColor, 0.5));
+    hair.position.y = 0.47;
     hair.rotation.x = -0.25;
     pivot.add(head, hair);
     if (longHair) {
@@ -454,10 +734,22 @@ export function buildProps({ scene, mat, shadowed, pickable, anchor }: PropsCtx)
     const eyes = mat(0x1a1a1a, 0.3);
     for (const s of [-1, 1]) {
       const eye = new THREE.Mesh(new THREE.SphereGeometry(0.045, 12, 8), eyes);
-      eye.position.set(s * 0.14, 0.36, 0.39);
+      eye.position.set(s * 0.17, 0.4, 0.47);
       pivot.add(eye);
     }
+    if (glasses) {
+      const frame = mat(0x22252b, 0.4);
+      for (const sx of [-1, 1]) {
+        const ring = new THREE.Mesh(new THREE.TorusGeometry(0.1, 0.018, 8, 24), frame);
+        ring.position.set(sx * 0.17, 0.4, 0.49);
+        pivot.add(ring);
+      }
+      const bridge = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.02, 0.02), frame);
+      bridge.position.set(0, 0.42, 0.5);
+      pivot.add(bridge);
+    }
     g.add(body, pivot);
+    g.scale.setScalar(0.85); // tre figure larghe quanto il divano
     // i personaggi sono figli del divano: se il divano si sposta, si spostano con lui
     g.position.set(x, 0.6, 0.1);
     heads[id] = pivot;
@@ -466,43 +758,45 @@ export function buildProps({ scene, mat, shadowed, pickable, anchor }: PropsCtx)
     sofa.add(g);
     anchor(g, id, 0, 1.5, 0.2);
   };
-  person('persona-1', -0.95, 0x4a2e1c, 0x2346c8, false);
+  person('persona-1', -0.97, 0x4a2e1c, 0x2346c8, false);
   person('persona-2', 0, 0xf6d23c, 0x7a5ad8, true);
-
-  const plant = new THREE.Group();
-  const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.24, 0.5, 24), mat(0xffffff, 0.5));
-  pot.position.y = 0.25;
-  const soil = new THREE.Mesh(new THREE.CircleGeometry(0.27, 24), mat(0x4b3424, 0.9));
-  soil.rotation.x = -Math.PI / 2;
-  soil.position.y = 0.48;
-  const plantPivot = new THREE.Group();
-  plantPivot.position.y = 0.5;
-  const leafMat = mat(0x5bbf4a, 0.5, { flatShading: true });
-  [[0, 0.75, 0], [-0.5, 0.55, 0.4], [0.5, 0.6, -0.3], [0.2, 0.45, 0.9]].forEach(([rz, h, ry]) => {
-    const leaf = new THREE.Mesh(new THREE.ConeGeometry(0.12, h, 5), leafMat);
-    leaf.position.y = h / 2;
-    const holder = new THREE.Group();
-    holder.rotation.set(0, ry, rz);
-    holder.add(leaf);
-    plantPivot.add(holder);
-  });
-  plant.add(pot, soil, plantPivot);
-  plant.position.set(0.95, 0.6, 0.1);
-  heads['persona-3'] = plantPivot;
-  shadowed(plant);
-  pickable(plant, 'persona-3');
-  sofa.add(plant);
-  anchor(plant, 'persona-3', 0, 1.3, 0.2);
+  person('persona-3', 0.97, 0xc4622d, 0x1f9d8f, false, true);
 
   /* Omino rosso stampato in 3D (easter egg) */
   const omino = new THREE.Group();
   const red = mat(0xe02a2a, 0.5, { flatShading: true });
-  const torso = new THREE.Mesh(new THREE.CapsuleGeometry(0.17, 0.75, 4, 6), red);
-  torso.position.y = 0.6;
-  const ominoHead = new THREE.Mesh(new THREE.IcosahedronGeometry(0.15, 0), red);
-  ominoHead.position.y = 1.18;
-  omino.add(torso, ominoHead);
-  omino.position.set(11.18, 0, -1.32);
+  // omino stampato in 3D: corpo scolpito con un campo di distanze (capsule ed ellissoidi fusi) e sfaccettato
+  // con un reticolo grosso, come una stampa a bassa risoluzione. Alto circa 1,65, guarda verso +z.
+  {
+    const caps: number[][] = [], ells: number[][] = [];
+    const cap = (a: number[], b: number[], r1: number, r2 = r1) => caps.push([...a, ...b, r1, r2]);
+    const ell = (c: number[], r: number[]) => ells.push([...c, ...r]);
+    // testa china in avanti: ruota i suoi pezzi attorno al collo
+    const bow = (c: number[], a = 0.28): number[] => { const dy = c[1] - 1.47, dz = c[2] - 0.04; return [c[0], 1.47 + dy * Math.cos(a) - dz * Math.sin(a), 0.04 + dz * Math.cos(a) + dy * Math.sin(a)]; };
+    for (const sd of [-1, 1]) {
+      cap([sd * 0.1, 0.86, 0], [sd * 0.1, 0.48, 0.02], 0.092, 0.085); // coscia
+      cap([sd * 0.1, 0.48, 0.02], [sd * 0.105, 0.1, 0], 0.085, 0.07); // stinco, pantalone dritto
+      cap([sd * 0.105, 0.05, 0.0], [sd * 0.15, 0.05, 0.17], 0.064, 0.054); // scarpa larga, punta in fuori
+      cap([sd * 0.05, 1.395, 0.0], [sd * 0.175, 1.3, -0.01], 0.06, 0.075); // spalla spiovente dal collo al braccio
+      cap([sd * 0.19, 1.29, -0.01], [sd * 0.235, 1.05, -0.09], 0.062, 0.05); // braccio
+      cap([sd * 0.235, 1.05, -0.09], [sd * 0.04, 0.88, -0.17], 0.045, 0.037); // avambraccio, verso il centro della schiena
+      cap([sd * 0.03, 0.87, -0.2], [sd * 0.025, 0.87, -0.2], 0.043); // mani strette dietro
+    }
+    ell([0, 1.12, -0.01], [0.19, 0.27, 0.135]); // busto
+    ell([0, 0.94, -0.02], [0.2, 0.14, 0.125]); // falde della giacca, orlo piatto
+    ell([0, 0.88, -0.01], [0.14, 0.09, 0.11]); // bacino
+    cap([0, 1.35, -0.01], [0, 1.46, 0.065], 0.05); // collo, inclinato in avanti
+    ell([0, 1.29, -0.065], [0.15, 0.11, 0.095]); // schiena un po' curva
+    ell(bow([0, 1.55, 0.09]), [0.08, 0.11, 0.095]); // testa, china e avanti
+    ell(bow([0, 1.49, 0.125]), [0.055, 0.05, 0.062]); // mento
+    ell(bow([0, 1.57, 0.14]), [0.065, 0.02, 0.035]); // arcata sopracciglia
+    ell(bow([0, 1.61, 0.07]), [0.075, 0.04, 0.09]); // calotta dei capelli
+    cap(bow([0, 1.545, 0.175]), bow([0, 1.52, 0.205]), 0.026); // naso
+    omino.add(new THREE.Mesh(sculpt(caps, ells, { h: 0.04, x0: -0.4, y0: -0.02, z0: -0.32, nx: 20, ny: 44, nz: 16, k: 0.03, jitter: 0.012 }), red));
+  }
+  omino.rotation.y = -0.45; // guarda verso sinistra e verso la camera
+  omino.position.set(13.0, 0, 0.95); // dietro il bordo del divano, davanti ai libri: staccato da entrambi come nella foto
+  omino.scale.setScalar(1.0);
   omino.name = 'omino';
   add(omino, 'omino');
 
@@ -510,20 +804,23 @@ export function buildProps({ scene, mat, shadowed, pickable, anchor }: PropsCtx)
   const books: THREE.Mesh[] = [];
   const stackOfBooks = new THREE.Group();
   stackOfBooks.name = 'libri';
-  stackOfBooks.position.set(12.96, 0, -1.02);
+  stackOfBooks.position.set(13.9, 0, 0.0); // abbastanza avanti da non entrare nel corpo dell'alieno (dietro, contro il muro)
   stackOfBooks.scale.setScalar(0.85);
+  stackOfBooks.rotation.y = -0.35; // girata verso chi guarda: le coste restano orizzontali come nella foto 4_end
   scene.add(stackOfBooks);
   let y = 0;
   BOOKS.forEach((b, i) => {
-    const h = 0.26 + (i % 3) * 0.05;
+    const h = BOOK_H[i];
     const w = 3.0 - (i % 4) * 0.12;
     const cover = mat(new THREE.Color(b[2]).getHex(), 0.7);
     const pages = mat(0xf3eee2, 0.9);
     const book = new THREE.Mesh(new THREE.BoxGeometry(w, h, 2.1), [
-      pages, pages, cover, cover, new THREE.MeshStandardMaterial({ map: spineTexture(b), roughness: 0.65 }), pages,
+      pages, pages, i === BOOKS.length - 1 ? new THREE.MeshStandardMaterial({ map: topCoverTexture(), roughness: 0.7 }) : cover, cover,
+      new THREE.MeshStandardMaterial({ map: spineTexture(b), roughness: 0.65 }), pages,
     ]);
-    book.position.set(Math.sin(i * 2.3) * 0.08, y + h / 2, 0);
-    book.rotation.y = Math.sin(i * 1.7) * 0.04;
+    book.position.set(Math.sin(i * 2.3) * 0.07, y + h / 2, Math.cos(i * 1.9) * 0.04);
+    book.rotation.y = Math.sin(i * 1.7) * 0.025;
+    book.rotation.z = Math.sin(i * 2.9) * 0.006;
     y += h;
     books.push(book);
     shadowed(book);
@@ -535,38 +832,77 @@ export function buildProps({ scene, mat, shadowed, pickable, anchor }: PropsCtx)
   /* Alieno gonfiabile dietro ai libri (easter egg) */
   const alien = new THREE.Group();
   // vinile gonfiabile: verde lucido con il riflesso "bagnato" della plastica
-  const vinyl = new THREE.MeshPhysicalMaterial({ color: 0x19a83a, roughness: 0.2, clearcoat: 1, clearcoatRoughness: 0.12, sheen: 0.3, sheenColor: new THREE.Color(0x9cffb0) });
-  const lathe = (pts: [number, number][], seg = 40) => new THREE.LatheGeometry(pts.map(([x, y]) => new THREE.Vector2(x, y)), seg);
-  // corpo a pera, collo stretto, testa a uovo rovesciato (larga sopra, mento sottile)
-  const body = new THREE.Mesh(lathe([[0, 0], [0.5, 0.04], [0.74, 0.35], [0.82, 1.1], [0.74, 1.9], [0.5, 2.55], [0.3, 2.9], [0.24, 3.1], [0, 3.15]]), vinyl);
-  const head = new THREE.Mesh(lathe([[0, -0.95], [0.32, -0.88], [0.66, -0.55], [0.92, -0.05], [1.04, 0.42], [0.98, 0.85], [0.7, 1.15], [0.36, 1.27], [0, 1.3]]), vinyl);
-  head.position.y = 3.95;
-  head.scale.z = 0.92;
-  const eyeMat = new THREE.MeshPhysicalMaterial({ color: 0x050505, roughness: 0.05, clearcoat: 1 });
+  const vinyl = new THREE.MeshPhysicalMaterial({ color: 0x4fd563, roughness: 0.18, clearcoat: 1, clearcoatRoughness: 0.1, sheen: 0.5, sheenColor: new THREE.Color(0xc4ffd0) });
+  // come nel gonfiabile vero (foto di riferimento): testa piatta a cuore con il bordo a festoni e il nodo in cima,
+  // faccia stampata (occhi neri piatti, segni, trattino), collo corto, busto stretto, braccia e gambe grosse
+  // corpo in un solo pezzo, scolpito: busto, collo, braccia, gambe e piedi fusi in un'unica superficie liscia
+  const bc: number[][] = [], be: number[][] = [];
+  const bcap = (a: number[], b: number[], r1: number, r2 = r1) => bc.push([...a, ...b, r1, r2]);
+  be.push([0, 4.9, 0, 0.9, 1.0, 0.5]);   // petto e spalle
+  be.push([0, 3.9, 0, 0.7, 0.95, 0.5]);   // pancia e fianchi
+  bcap([0, 5.7, 0], [0, 6.1, 0], 0.22);     // collo corto
   for (const s of [-1, 1]) {
-    // occhi a mandorla, inclinati verso il centro
-    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.34, 32, 16), eyeMat);
-    eye.scale.set(1.35, 0.62, 0.42);
-    eye.position.set(s * 0.43, 4.12, 0.78);
-    eye.rotation.set(0, s * 0.35, s * -0.42);
-    // braccia affusolate che pendono lungo il corpo, con una manina tonda
-    const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.27, 1.7, 20), vinyl);
-    arm.position.set(s * 0.98, 2.15, 0.1);
-    arm.rotation.z = s * 0.28;
-    const hand = new THREE.Mesh(new THREE.SphereGeometry(0.22, 20, 14), vinyl);
-    hand.position.set(s * 1.2, 1.3, 0.14);
-    // gambe corte e tozze
-    const leg = new THREE.Mesh(new THREE.CapsuleGeometry(0.26, 0.45, 6, 16), vinyl);
-    leg.position.set(s * 0.32, 0.3, 0.05);
-    alien.add(eye, arm, hand, leg);
+    // braccio: spalla, gomito in fuori, avambraccio che pende fino alla mano a pala con quattro dita
+    bcap([s * 0.95, 5.35, 0], [s * 1.3, 4.9, 0], 0.4, 0.4);
+    bcap([s * 1.3, 4.9, 0], [s * 1.62, 4.2, 0.05], 0.4, 0.38);
+    bcap([s * 1.62, 4.2, 0.05], [s * 1.45, 3.2, 0.12], 0.38, 0.35);
+    bcap([s * 1.45, 3.2, 0.12], [s * 1.25, 2.7, 0.18], 0.35, 0.33);
+    be.push([s * 1.2, 2.35, 0.18, 0.52, 0.56, 0.17]);
+    [[-0.36, 1.78], [-0.12, 1.68], [0.12, 1.68], [0.36, 1.78]].forEach(([fx, fy]) => bcap([s * 1.2 + fx, 2.5, 0.2], [s * 1.2 + fx, fy, 0.2], 0.1));
+    // gamba: coscia spessa che si apre a A, caviglia, piede lungo e a punta girato in fuori
+    bcap([s * 0.35, 4.0, 0], [s * 0.5, 3.2, 0], 0.44, 0.48);
+    bcap([s * 0.5, 3.2, 0], [s * 0.75, 2.2, 0], 0.48, 0.43);
+    bcap([s * 0.75, 2.2, 0], [s * 0.95, 1.2, 0], 0.43, 0.38);
+    bcap([s * 0.95, 1.2, 0], [s * 1.05, 0.5, 0.05], 0.38, 0.33);
+    bcap([s * 1.05, 0.45, 0.05], [s * 1.4, 0.14, 0.7], 0.33, 0.1);
   }
-  const mouth = new THREE.Mesh(new THREE.TorusGeometry(0.16, 0.025, 8, 24, Math.PI * 0.7), mat(0x0d5a1e, 0.4));
-  mouth.position.set(0, 3.55, 0.8);
-  mouth.rotation.set(0.2, 0, Math.PI + Math.PI * 0.15);
-  alien.add(body, head, mouth);
+  alien.add(new THREE.Mesh(sculpt(bc, be, { h: 0.07, x0: -2.3, y0: -0.05, z0: -0.84, nx: 66, ny: 89, nz: 24, k: 0.12, jitter: 0, smooth: true }), vinyl));
+  // testa: contorno a triangolo arrotondato con piccoli festoni, estruso e smussato come un cuscino gonfio
+  const headShape = new THREE.Shape();
+  const HN = 160;
+  for (let i = 0; i < HN; i++) {
+    const t = (i / HN) * Math.PI * 2;
+    const r = 0.85 * (1 + 0.17 * Math.cos(3 * (t + Math.PI / 2))) * (1 + 0.022 * Math.cos(t * 26));
+    const x = Math.cos(t) * r * 1.12, y = Math.sin(t) * r;
+    if (i) headShape.lineTo(x, y); else headShape.moveTo(x, y);
+  }
+  headShape.closePath();
+  const headGeo = new THREE.ExtrudeGeometry(headShape, { depth: 0.35, bevelEnabled: true, bevelThickness: 0.38, bevelSize: 0.3, bevelSegments: 8, curveSegments: 1, steps: 1 });
+  headGeo.translate(0, 0, -0.175);
+  headGeo.deleteAttribute('uv');
+  headGeo.deleteAttribute('normal');
+  const headSoft = toCreasedNormals(headGeo, 1.2); // bordo a festoni morbido, senza spigoli
+  const head = new THREE.Group();
+  head.position.y = 7.3; // mento a 6,0, cima a 8,3
+  head.add(new THREE.Mesh(headSoft, vinyl));
+  const nub = new THREE.Mesh(new THREE.CapsuleGeometry(0.12, 0.1, 4, 10), vinyl);
+  nub.position.set(0, 1.05, 0);
+  head.add(nub);
+  // faccia stampata sul davanti piatto
+  const eyeMat = new THREE.MeshBasicMaterial({ color: 0x07090a, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }); // nero stampato, non riflette
+  const shineMat = new THREE.MeshBasicMaterial({ color: 0xdfeceb, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 });
+  const featMat = new THREE.MeshBasicMaterial({ color: 0x0a1a10, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 });
+  const FZ = 0.57;
+  const decal = (geo: THREE.BufferGeometry, m: THREE.Material, x: number, y: number, rz = 0, sx = 1, sy = 1) => {
+    const d = new THREE.Mesh(geo, m);
+    d.position.set(x, y, FZ);
+    d.rotation.z = rz;
+    d.scale.set(sx, sy, 1);
+    head.add(d);
+  };
+  const disc = new THREE.CircleGeometry(0.5, 40);
+  decal(disc, eyeMat, -0.58, 0.15, -0.1, 0.9, 0.47);   // occhio sinistro: ovale nero, angolo interno un po' più basso
+  decal(disc, eyeMat, 0.62, 0.22, 0.1, 0.89, 0.49);
+  decal(disc, shineMat, -0.6, 0.26, 0.04, 0.3, 0.12);  // macchia chiara in alto a sinistra di ogni occhio
+  decal(disc, shineMat, 0.6, 0.33, 0.04, 0.3, 0.12);
+  const dot = new THREE.CircleGeometry(0.03, 10);
+  decal(dot, featMat, -0.08, -0.34);                   // narici
+  decal(dot, featMat, 0.18, -0.33);
+  decal(new THREE.CapsuleGeometry(0.012, 0.4, 3, 6), featMat, 0.08, -0.56, Math.PI / 2); // bocca a trattino
+  alien.add(head);
   // gonfiabile: più sottile in profondità, sta tra i libri e la parete
-  alien.position.set(12.85, 0, -2.0);
-  alien.scale.set(1.35, 1.35, 0.7);
+  alien.position.set(13.4, 0, -1.82); // contro la parete, dietro la pila
+  alien.scale.set(0.95, 0.95, 0.7); // alto circa 7,9: spalle e braccia larghe quanto la pila
   alien.name = 'alieno';
   add(alien, 'alieno');
 

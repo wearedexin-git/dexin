@@ -88,3 +88,12 @@ attesa 0,3 s, un oggetto ogni 0,11 s, 0,7 s ciascuno, discesa + rimbalzo dalla b
 Niente etichette né testi sulla scena; i clic si attivano a ingresso finito. Occlusione ambientale in `src/three/post.ts` (solo desktop).
 Le posizioni degli oggetti vengono dalla calibrazione sulla foto (strumenti `__d3.ref/project/obj` in sviluppo,
 `__d3.replayIntro()` rilancia l'ingresso).
+
+## Pubblicazione (GitHub Pages)
+
+Il sito è pubblicato su https://wearedexin-git.github.io/dexin/ (base `/dexin/` in `vite.config.ts`).
+Il workflow `.github/workflows/deploy.yml` costruisce e pubblica a ogni push su `main`.
+Una tantum su GitHub: Settings → Pages → Source: "GitHub Actions".
+
+**Prima del lancio:** togliere le foto di riferimento da `public/img` (finiscono in `dist/` e quindi online; il sito 3D non le usa).
+Per ora restano anche `video.html` e i video d'archivio.

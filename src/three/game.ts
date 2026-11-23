@@ -11,10 +11,10 @@ const BALL_R = 0.2;
 const BALLS = 10;
 const START = new THREE.Vector3(-0.2, 1.0, -0.9);
 const HIT_R = CUP.top - 0.08;
-const SHELF = { x0: -10.5, x1: 19.5, back: -2.6, front: 0.4 };
+const SHELF = { x0: -10.5, x1: 19.5, back: -2.6, front: 3.8 }; // la scrivania è profonda ≈70 cm (z da -2,6 a 3,8)
 
 // triangolo con la punta verso chi tira: righe lungo x, bicchieri lungo z
-// il piano è profondo 3 unità (z da -2.6 a 0.4): il triangolo sta nella fascia centrale
+// il triangolo sta nella fascia vicina alla parete, dove sono anche gli altri oggetti
 const SLOTS = [
   [2.4, -0.9],
   [3.15, -1.33], [3.15, -0.47],
@@ -135,7 +135,7 @@ export class BeerPong {
     if (this.dealT < 1.4) {
       this.dealT += dt;
       busy = true;
-      if (this.dealT >= 1.4) this.hooks.onTip('Trascina verso il basso e rilascia per tirare');
+      if (this.dealT >= 1.4) this.hooks.onTip('Facoltativo: trascina verso il basso e rilascia per tirare');
     }
     const from = this.parts.stack.position;
     this.cups.forEach((c, i) => {

@@ -104,7 +104,7 @@ let busy = false;
 const wait = (ms: number) => new Promise<void>((res) => setTimeout(res, ms));
 
 function srcset(data: Station, ext: string) {
-  return (data.widths ?? [1200, 2400]).map((w) => `/img/${data.image}-${w}.${ext} ${w}w`).join(', ');
+  return (data.widths ?? [1200, 2400]).map((w) => `${import.meta.env.BASE_URL}img/${data.image}-${w}.${ext} ${w}w`).join(', ');
 }
 
 function hotspotEl(h: Hotspot): HTMLButtonElement {
@@ -128,7 +128,7 @@ function buildStation(data: Station, eager = false): StationView {
     <div class="stage">
       <picture>
         <source type="image/avif" srcset="${srcset(data, 'avif')}" sizes="max(100vw, 178vh)">
-        <img srcset="${srcset(data, 'jpg')}" src="/img/${data.image}-1200.jpg" sizes="max(100vw, 178vh)"
+        <img srcset="${srcset(data, 'jpg')}" src="${import.meta.env.BASE_URL}img/${data.image}-1200.jpg" sizes="max(100vw, 178vh)"
              alt="" decoding="async" ${eager ? 'fetchpriority="high"' : ''} draggable="false">
       </picture>
       <div class="hotspots"></div>
@@ -209,7 +209,7 @@ function preloadVideo(name: string) {
   let v = videoCache.get(name);
   if (!v) {
     v = document.createElement('video');
-    Object.assign(v, { muted: true, playsInline: true, preload: 'auto', src: `/video/${name}.${videoExt}` });
+    Object.assign(v, { muted: true, playsInline: true, preload: 'auto', src: `${import.meta.env.BASE_URL}video/${name}.${videoExt}` });
     v.className = 'transition-video';
     v.setAttribute('aria-hidden', 'true');
     v.load();

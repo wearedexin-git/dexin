@@ -48,6 +48,8 @@ export function createIntro(objects: THREE.Object3D[], opts: { reduced: boolean;
 
   return {
     get done() { return done; },
+    /** salta alla fine (un clic o un tasto durante l'ingresso) */
+    skip() { t = 99; },
     /** riparte da capo (usato nei test in sviluppo) */
     restart() { t = 0; done = false; items.forEach((it) => apply(it, 0)); },
     /** avanza l'animazione; true finché c'è ancora qualcosa in movimento */

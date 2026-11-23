@@ -32,11 +32,22 @@ export const CUP = { top: 0.42, bottom: 0.31, height: 1.1 };
 
 /** fughe delle ante e pomelli del mobile (x nel mondo) */
 // misurate sulla foto IMG_6041 (vedi calibrazione in main.ts)
+/** altezza del mobile (il piano resta a y = 0, il pavimento scende) e quota del pavimento */
+export const CAB_H = 6.5; // ≈ 72 cm: 1 unità ≈ 11 cm (un bicchiere è alto 1,1)
+const FLOOR_Y = -0.22 - CAB_H;
+/** piano della scrivania: dalla parete (z = -2,6) al bordo davanti, ≈70 cm di profondità */
+const DESK_FRONT = 3.8;
+const DESK_D = DESK_FRONT + 2.6;
+const DESK_Z = (DESK_FRONT - 2.6) / 2;
+
+/** quanto il bicchiere blu rovesciato (e le sue palline) è stato spostato verso il bordo della scrivania */
+const FWD = 1.1;
+
 export const CABINET = { seams: [-6.2, 0.35, 6.97, 13.4], knobs: [-0.25, 0.95, 12.8, 14.0], front: 0.4 };
 
 export const PALETTE = {
-  wall: 0xdedfe1,
-  cabinet: 0xf2f3f3,
+  wall: 0xdad7d1, // grigio caldo da ufficio, non azzurrino
+  cabinet: 0xf5f3ee, // bianco leggermente caldo
   yellow: 0xffc928,
   red: 0xe23a2e,
   blue: 0x2346c8,
@@ -221,6 +232,84 @@ function notebookTexture() {
   });
 }
 
+/** parquet di rovere chiaro: assi posate a correre, sfalsate, con venature e fughe sottili (una piastrella ripetibile) */
+function parquetTexture() {
+  const S = 1024, rows = 16, rh = S / rows, len = 512; // 16 file di assi, ognuna lunga mezza piastrella
+  const tex = canvasTexture(S, S, (c) => {
+    c.fillStyle = '#34261b'; c.fillRect(0, 0, S, S);
+    for (let r = 0; r < rows; r++) {
+      const y = r * rh;
+      const off = (r * 211 + (r % 3) * 97) % len;
+      for (let x = off - len; x < S; x += len) {
+        const l = 23 + Math.random() * 5 - (r % 2) * 1.2;
+        c.fillStyle = `hsl(${24 + Math.random() * 6}, ${30 + Math.random() * 8}%, ${l}%)`;
+        c.fillRect(x, y, len, rh);
+        // venature lungo l'asse
+        for (let k = 0; k < 7; k++) {
+          c.fillStyle = Math.random() < 0.5 ? `rgba(0, 0, 0, ${0.08 + Math.random() * 0.08})` : `rgba(190, 135, 85, ${0.04 + Math.random() * 0.05})`;
+          c.fillRect(x + Math.random() * len * 0.3, y + 4 + Math.random() * (rh - 8), len * (0.3 + Math.random() * 0.6), 1);
+        }
+        c.fillStyle = 'rgba(10, 5, 2, 0.55)'; c.fillRect(x, y, 2, rh); // fuga corta
+      }
+      c.fillStyle = 'rgba(10, 5, 2, 0.55)'; c.fillRect(0, y, S, 2); // fuga lunga
+    }
+  }, 5);
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(11.25, 3.75); // piastrella da 8 unità su un pavimento 90 × 30
+  return tex;
+}
+
+/** parete con luce dall'alto: leggermente più chiara in alto, più scura in basso, e (solo parete principale) morbide chiazze di luce dei faretti a soffitto */
+function wallTexture(pools: boolean) {
+  const W = 1024, H = 512;
+  return canvasTexture(W, H, (c) => {
+    const g = c.createLinearGradient(0, 0, 0, H);
+    g.addColorStop(0, '#e4e1db'); g.addColorStop(0.4, '#dad7d1'); g.addColorStop(1, '#d2cec7');
+    c.fillStyle = g; c.fillRect(0, 0, W, H);
+    if (pools) {
+      for (let x = 70; x < W; x += 146) {
+        c.save(); c.translate(x, 150); c.scale(1, 1.9);
+        const r = c.createRadialGradient(0, 0, 0, 0, 0, 62);
+        r.addColorStop(0, 'rgba(255,251,242,0.16)'); r.addColorStop(1, 'rgba(255,251,242,0)');
+        c.fillStyle = r; c.beginPath(); c.arc(0, 0, 62, 0, Math.PI * 2); c.fill();
+        c.restore();
+      }
+    }
+  }, 0);
+}
+
+/** ciò che si intravede oltre la vetrata: un altro ufficio, disegnato in piccolo e sfocato dal filtro della GPU (scrivanie, sedie, una pianta, faretti) */
+function officeBeyondTexture() {
+  const W = 160, H = 240; // piano 20 × 30 unità: 8 pixel per unità; il pavimento è in basso
+  const tex = canvasTexture(W, H, (c) => {
+    c.fillStyle = '#e2e6e4'; c.fillRect(0, 0, W, 130); // parete di fondo
+    const ceil = c.createLinearGradient(0, 0, 0, 40);
+    ceil.addColorStop(0, '#f2f3f1'); ceil.addColorStop(1, '#e2e6e4');
+    c.fillStyle = ceil; c.fillRect(0, 0, W, 40);
+    c.fillStyle = '#fffdf6'; // faretti a soffitto
+    for (let x = 90; x < W; x += 28) c.fillRect(x, 8, 14, 3);
+    const fl = c.createLinearGradient(0, 130, 0, H);
+    fl.addColorStop(0, '#cbc4b8'); fl.addColorStop(1, '#bdb5a8');
+    c.fillStyle = fl; c.fillRect(0, 130, W, H - 130); // pavimento
+    c.fillStyle = 'rgba(150,160,165,0.55)'; c.fillRect(100, 92, 26, 36); // armadio / porta in fondo
+    for (const x of [78, 124]) { // due scrivanie con monitor e sedia
+      c.fillStyle = 'rgba(120,128,132,0.7)'; c.fillRect(x, 142, 36, 4); c.fillRect(x + 2, 146, 3, 22); c.fillRect(x + 31, 146, 3, 22);
+      c.fillStyle = 'rgba(70,76,82,0.75)'; c.fillRect(x + 12, 128, 14, 11);
+      c.fillStyle = 'rgba(95,102,108,0.7)'; c.beginPath(); c.arc(x + 18, 160, 8, 0, Math.PI * 2); c.fill(); c.fillRect(x + 16, 168, 4, 14);
+    }
+    c.fillStyle = 'rgba(160,152,142,0.7)'; c.fillRect(147, 158, 8, 10); // pianta in vaso
+    c.fillStyle = 'rgba(88,128,92,0.8)';
+    for (let i = 0; i < 6; i++) { c.beginPath(); c.ellipse(151 + (i - 2.5) * 2.5, 142 - (i % 3) * 3, 3, 10, (i - 2.5) * 0.25, 0, Math.PI * 2); c.fill(); }
+    // riflesso diagonale del vetro
+    const sh = c.createLinearGradient(0, 0, W, H * 0.6);
+    sh.addColorStop(0.35, 'rgba(255,255,255,0)'); sh.addColorStop(0.5, 'rgba(255,255,255,0.14)'); sh.addColorStop(0.65, 'rgba(255,255,255,0)');
+    c.fillStyle = sh; c.fillRect(0, 0, W, H);
+  }, 0);
+  tex.magFilter = THREE.LinearFilter;
+  tex.minFilter = THREE.LinearMipmapLinearFilter;
+  return tex;
+}
+
 /* ---------- Costruzione della scena ---------- */
 
 export function buildScene(): SceneParts {
@@ -230,7 +319,7 @@ export function buildScene(): SceneParts {
   const mat = (color: number, roughness = 0.6, extra: THREE.MeshStandardMaterialParameters = {}) =>
     new THREE.MeshStandardMaterial({ color, roughness, metalness: 0, ...extra });
   const shadowed = <T extends THREE.Object3D>(o: T, cast = true) => {
-    o.traverse((m) => { if ((m as THREE.Mesh).isMesh) { m.castShadow = cast; m.receiveShadow = true; } });
+    o.traverse((m) => { if ((m as THREE.Mesh).isMesh) { m.castShadow = cast; m.receiveShadow = !m.userData.noReceive; } });
     return o;
   };
   const pickables: THREE.Object3D[] = [];
@@ -249,12 +338,12 @@ export function buildScene(): SceneParts {
   /* Luci: morbide, da ufficio luminoso */
   // la finestra a destra (come nella foto): una luce ad area morbida che sfuma su parete e oggetti
   // (un faretto molto sfumato al posto di una RectAreaLight: stesso effetto, ~240 KB di codice in meno)
-  const windowLight = new THREE.SpotLight(0xf3f6ff, 110, 0, 1.35, 1, 1.4); // cono larghissimo: nessun bordo visibile
+  const windowLight = new THREE.SpotLight(0xfdf6ec, 110, 0, 1.35, 1, 1.4); // cono larghissimo: nessun bordo visibile
   windowLight.position.set(23, 6.5, -0.6);
   windowLight.target.position.set(8, 2.5, -1.8);
   scene.add(windowLight, windowLight.target);
   // la luce ambiente ora arriva soprattutto dalla mappa d'ambiente (main.ts); l'emisferica resta come riempimento
-  scene.add(new THREE.HemisphereLight(0xffffff, 0xd2d4d6, 0.25));
+  scene.add(new THREE.HemisphereLight(0xffffff, 0xd8d3cb, 0.25));
   // luce principale dall'alto, davanti a sinistra (come nella foto: le ombre cadono sulla parete a destra)
   const sun = new THREE.DirectionalLight(0xfffcf8, 2.3);
   sun.position.set(-8, 17, 4);
@@ -268,7 +357,7 @@ export function buildScene(): SceneParts {
   sun.shadow.normalBias = 0.02;
   scene.add(sun);
   // cono di luce morbido: dà alla parete e al mobile la sfumatura naturale della foto
-  const fill = new THREE.SpotLight(0xffffff, 260, 0, 0.75, 1, 1.6);
+  const fill = new THREE.SpotLight(0xfffaf2, 260, 0, 0.75, 1, 1.6);
   fill.position.set(3, 18, 3);
   fill.target.position.set(4, 2, -2.6);
   scene.add(fill, fill.target);
@@ -277,7 +366,7 @@ export function buildScene(): SceneParts {
   scene.add(glow);
 
   /* Parete e mobile */
-  const wall = new THREE.Mesh(new THREE.PlaneGeometry(90, 40), mat(PALETTE.wall, 0.95));
+  const wall = new THREE.Mesh(new THREE.PlaneGeometry(90, 44), mat(0xffffff, 0.95, { map: wallTexture(true) }));
   wall.position.set(4, 14, -2.6);
   wall.receiveShadow = true;
   wall.name = 'parete';
@@ -289,10 +378,10 @@ export function buildScene(): SceneParts {
     m.receiveShadow = true;
     scene.add(m);
   };
-  strip(-5.95, 0.4, 0xb4b8bc);
-  strip(-6.17, 0.06, 0x41464b, -2.54);
-  strip(14.9, 0.8, 0x6a6f74);
-  strip(14.52, 0.05, 0x3f4348, -2.52);
+  strip(-5.95, 0.4, 0xb9b8b3);
+  strip(-6.17, 0.06, 0x45433f, -2.54);
+  strip(14.9, 0.8, 0x706e6a);
+  strip(14.52, 0.05, 0x43413d, -2.52);
   // nastro di carta attaccato a cavallo del bordo del vetro (come nella foto: uno a metà altezza, uno in alto)
   const wallTape = mat(0xe4dcc6, 0.85, { transparent: true, opacity: 0.92 });
   for (const [y, w, rz] of [[7.15, 1.25, 0.03], [12.6, 1.05, -0.04]]) {
@@ -303,49 +392,76 @@ export function buildScene(): SceneParts {
     scene.add(t);
   }
   // angolo a destra: la parete gira in avanti oltre il mobile, e sotto si vede il pavimento grigio
-  const side = new THREE.Mesh(new THREE.PlaneGeometry(16, 40), mat(PALETTE.wall, 0.95));
+  const side = new THREE.Mesh(new THREE.PlaneGeometry(16, 44), mat(0xffffff, 0.95, { map: wallTexture(false) }));
   side.rotation.y = -Math.PI / 2;
   side.position.set(20.3, 14, 5.4);
   side.receiveShadow = true;
   scene.add(side);
-  const floor = new THREE.Mesh(new THREE.PlaneGeometry(90, 30), mat(0x9a9b9e, 0.9));
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(90, 30), mat(0xffffff, 0.42, { map: parquetTexture() }));
   floor.rotation.x = -Math.PI / 2;
-  floor.position.set(4, -4.4, 12.4);
+  floor.position.set(4, FLOOR_Y, 12.4);
   floor.receiveShadow = true;
   scene.add(floor);
 
-  // mobile lungo tutto lo scaffale, profondo 3 unità come nella foto: da x = -10.5 a x = 19.5, da z = -2.6 a z = 0.4.
-  // Il piano è una lastra a sé, appena più sporgente: sotto resta una sottile fuga d'ombra che lo stacca dalle ante.
-  const cabinet = new THREE.Group();
-  cabinet.position.set(4.5, -2.2, -1.1);
-  cabinet.name = 'mobile';
-  scene.add(cabinet);
-  const body = shadowed(new THREE.Mesh(new RoundedBoxGeometry(29.9, 4.18, 2.94, 4, 0.06), mat(PALETTE.cabinet, 0.4)), false);
-  body.position.set(0, -0.11, -0.03);
-  const top = shadowed(new THREE.Mesh(new RoundedBoxGeometry(30, 0.2, 3.0, 3, 0.05), mat(PALETTE.cabinet, 0.4)), false);
-  top.position.y = 2.1;
-  const gap = new THREE.Mesh(new THREE.BoxGeometry(29.8, 0.035, 0.02), mat(0x8e9093, 0.7));
-  gap.position.set(0, 1.985, 1.44);
-  cabinet.add(body, top, gap);
-  // fughe delle ante (fessure scure) e pomelli tondi in metallo (coordinate x del mondo, misurate sulla foto)
-  const seam = mat(0x9a9c9f, 0.7);
-  for (const x of CABINET.seams) {
-    const s = new THREE.Mesh(new THREE.BoxGeometry(0.035, 4.0, 0.02), seam);
-    s.position.set(x - 4.5, -0.15, 1.445);
-    cabinet.add(s);
+  /* Vetrata a sinistra: oltre il vetro si intravede un altro ufficio; sotto un profilo scuro, come nei divisori da ufficio */
+  const glass = new THREE.Mesh(new THREE.PlaneGeometry(20, 30), mat(0xffffff, 0.3, { map: officeBeyondTexture() }));
+  glass.position.set(-16.2, FLOOR_Y + 15, -2.575);
+  glass.receiveShadow = true;
+  scene.add(glass);
+  const rail = new THREE.Mesh(new THREE.BoxGeometry(20, 0.3, 0.1), mat(0x45433f, 0.5, { metalness: 0.2 }));
+  rail.position.set(-16.2, FLOOR_Y + 0.15, -2.55);
+  scene.add(rail);
+  /* Battiscopa bianco dove la parete incontra il pavimento: sulla parete di fondo (dopo la vetrata) e sulla parete a destra */
+  const skirtMat = mat(0xf3f1ec, 0.5);
+  const skirtBack = new THREE.Mesh(new THREE.BoxGeometry(55, 0.4, 0.08), skirtMat);
+  skirtBack.position.set(21.4, FLOOR_Y + 0.2, -2.56);
+  const skirtSide = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.4, 16), skirtMat);
+  skirtSide.position.set(20.26, FLOOR_Y + 0.2, 5.4);
+  skirtBack.receiveShadow = skirtSide.receiveShadow = true;
+  scene.add(skirtBack, skirtSide);
+
+  // Scrivania di Dexin: un lungo piano bianco (da x = -10.5 a x = 19.5, da z = -2.6 a z = 0.4, a quota 0) su gambe in legno chiaro,
+  // con una cassettiera bianca a destra e un pannello sul retro. Il piano è rimasto dov'era: camera, zone e beer pong non cambiano.
+  const desk = new THREE.Group();
+  desk.name = 'scrivania';
+  scene.add(desk);
+  const white = mat(PALETTE.cabinet, 0.4);
+  const top = shadowed(new THREE.Mesh(new RoundedBoxGeometry(30, 0.2, DESK_D, 3, 0.05), white), false);
+  top.position.set(4.5, -0.1, DESK_Z);
+  const apron = shadowed(new THREE.Mesh(new THREE.BoxGeometry(29.6, 0.45, 0.08), white), false);
+  apron.position.set(4.5, -0.43, DESK_FRONT - 0.12);
+  const panel = shadowed(new THREE.Mesh(new THREE.BoxGeometry(29.6, 2.6, 0.06), white), false);
+  panel.position.set(4.5, -1.5, -2.42);
+  desk.add(top, apron, panel);
+  // gambe sottili in legno chiaro, un po' rastremate, a coppie (davanti e dietro)
+  const legH = -0.2 - FLOOR_Y;
+  const legGeo = new THREE.CylinderGeometry(0.27, 0.19, legH, 20);
+  const wood = mat(0xc9a878, 0.55);
+  for (const x of [-10.0, -0.5, 8.0]) {
+    for (const z of [DESK_FRONT - 0.4, -2.2]) {
+      const leg = shadowed(new THREE.Mesh(legGeo, wood), false);
+      leg.position.set(x, FLOOR_Y + legH / 2, z);
+      desk.add(leg);
+    }
   }
-  const knobMat = mat(0xe2e4e6, 0.25, { metalness: 0.6 });
-  const knobGeo = new THREE.CylinderGeometry(0.17, 0.15, 0.12, 28);
-  const stemGeo = new THREE.CylinderGeometry(0.07, 0.07, 0.1, 16);
-  for (const x of CABINET.knobs) {
-    const k = new THREE.Group();
-    const cap = new THREE.Mesh(knobGeo, knobMat);
-    cap.position.y = 0.1;
-    k.add(new THREE.Mesh(stemGeo, knobMat), cap);
-    shadowed(k);
-    k.rotation.x = Math.PI / 2;
-    k.position.set(x - 4.5, 1.3, 1.48);
-    cabinet.add(k);
+  // cassettiera bianca a destra, a terra, con quattro cassetti e maniglie a barra
+  const ph = -0.24 - FLOOR_Y;
+  const ped = shadowed(new THREE.Mesh(new RoundedBoxGeometry(4.2, ph, 4.8, 3, 0.05), white), false);
+  ped.position.set(17.1, FLOOR_Y + ph / 2, 0);
+  desk.add(ped);
+  const seam = mat(0x9a9c9f, 0.7);
+  const handleMat = mat(0xe2e4e6, 0.25, { metalness: 0.6 });
+  const dh = (ph - 0.3) / 4;
+  for (let n = 0; n < 4; n++) {
+    const yc = -0.24 - 0.15 - dh * (n + 0.5);
+    if (n > 0) {
+      const sm = new THREE.Mesh(new THREE.BoxGeometry(3.9, 0.03, 0.02), seam);
+      sm.position.set(17.1, yc + dh / 2, 2.405);
+      desk.add(sm);
+    }
+    const handle = shadowed(new THREE.Mesh(new RoundedBoxGeometry(1.1, 0.1, 0.1, 2, 0.04), handleMat));
+    handle.position.set(17.1, yc + dh * 0.25, 2.45);
+    desk.add(handle);
   }
 
   // profilo del bicchiere di plastica: tronco di cono con tre nervature e il bordo arrotolato
@@ -418,12 +534,14 @@ export function buildScene(): SceneParts {
   const blue = makeStack(PALETTE.blue, 0x2f4fc0, 1.25, 10, 0.085, 0xeef0f6);
   // inclinata quanto basta perché il fianco del primo bicchiere appoggi sul piano
   blue.rotation.set(0, -0.5, -Math.PI / 2 + 0.088);
-  blue.position.set(-3.4, 0.34, -1.0);
+  blue.position.set(-3.4, 0.34, -1.0 + FWD);
   blue.scale.setScalar(1.05);
   blue.name = 'blu';
   scene.add(blue);
   const balls = new THREE.Group();
   balls.name = 'palline';
+  // le palline stanno accanto al bicchiere blu e lo seguono in avanti; l'ultima resta nella pila rossa
+  const FWD_BALLS = 9;
   scene.add(balls);
   const ballMat = mat(PALETTE.orange, 0.62); // le palline da ping pong sono opache
   const ballGeo = new THREE.SphereGeometry(0.2, 24, 16);
@@ -433,9 +551,9 @@ export function buildScene(): SceneParts {
     [-0.83, 0.52, -0.33], // appoggiata sulle altre
     [-1.62, 0.29, -0.03], // rimasta dentro l'apertura della pila blu
     [-2.89, stackTop - 0.28, -1.84], // dentro il bicchiere in cima alla pila rossa
-  ].forEach(([x, y, z]) => {
+  ].forEach(([x, y, z], i) => {
     const b = shadowed(new THREE.Mesh(ballGeo, ballMat));
-    b.position.set(x, y, z);
+    b.position.set(x, y, i < FWD_BALLS ? z + FWD : z);
     pickable(b, 'beerpong');
     balls.add(b);
   });
@@ -457,7 +575,7 @@ export function buildScene(): SceneParts {
     tape.rotation.z = sx * 0.5;
     note.add(tape);
   }
-  pizza.position.set(-4.9, 1.84, -1.1);
+  pizza.position.set(-4.9, 1.84, 0.2); // appoggiata alla parete, non dentro
   pizza.scale.setScalar(1.15);
   pizza.rotation.set(-0.05, 0.95, 0, 'YXZ'); // quasi di fianco, appoggiata alla parete col lato destro (come in foto)
   pizza.name = 'pizza';
@@ -468,11 +586,11 @@ export function buildScene(): SceneParts {
   /* Semaforo */
   const tl = new THREE.Group();
   const yellow = new THREE.MeshPhysicalMaterial({ color: PALETTE.yellow, roughness: 0.38, clearcoat: 0.45, clearcoatRoughness: 0.3 });
-  const base = new THREE.Mesh(new THREE.CylinderGeometry(0.6, 0.66, 0.24, 40), yellow);
-  base.position.y = 0.12;
-  const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 1.7, 16), yellow);
-  pole.position.y = 1.05;
-  const housing = new THREE.Mesh(new RoundedBoxGeometry(1.05, 2.5, 0.85, 5, 0.12), yellow);
+  const base = new THREE.Mesh(new THREE.CylinderGeometry(0.56, 0.6, 0.42, 40), yellow);
+  base.position.y = 0.21;
+  const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 1.5, 16), yellow);
+  pole.position.y = 1.15;
+  const housing = new THREE.Mesh(new RoundedBoxGeometry(0.98, 2.5, 0.98, 5, 0.1), yellow);
   housing.position.y = 3.1;
   const knob = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, 0.14, 20), yellow);
   knob.position.y = 4.42;
@@ -484,37 +602,38 @@ export function buildScene(): SceneParts {
     ['yellow', '#c98a00', ['I DARE', 'YOU'], 3.1],
     ['green', '#1f7a3f', ["LET'S", 'TALK'], 2.32],
   ];
-  const visorGeo = new THREE.CylinderGeometry(0.4, 0.4, 0.38, 32, 1, true, Math.PI / 2, Math.PI);
+  const visorGeo = new THREE.CylinderGeometry(0.37, 0.37, 0.26, 32, 1, true, Math.PI / 2, Math.PI);
+  const lensGeo = new THREE.CylinderGeometry(0.33, 0.33, 0.06, 40);
+  const visorMat = mat(PALETTE.yellow, 0.35, { side: THREE.DoubleSide });
+  const rim = mat(0x222222);
   for (const [id, color, text, y] of lensDefs) {
     const m = new THREE.MeshStandardMaterial({
       map: lensTexture(color, text), roughness: 0.12, metalness: 0.1,
       emissive: new THREE.Color(color), emissiveIntensity: 0, emissiveMap: null,
     });
     lenses[id] = m;
-    const lens = new THREE.Mesh(new THREE.CylinderGeometry(0.33, 0.33, 0.06, 40), [mat(0x222222), m, mat(0x222222)]);
-    lens.rotation.x = Math.PI / 2;
-    lens.rotation.y = Math.PI / 2; // la scritta dritta verso la camera
-    lens.position.set(0, y, 0.43);
-    const visor = new THREE.Mesh(visorGeo, mat(PALETTE.yellow, 0.35, { side: THREE.DoubleSide }));
-    visor.rotation.x = Math.PI / 2;
-    visor.position.set(0, y + 0.02, 0.6);
-    tl.add(lens, visor);
-    // "orecchie" laterali tipiche del semaforo giocattolo
-    for (const side of [-1, 1]) {
-      const ear = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.26, 0.3, 24, 1, true, 0, Math.PI), mat(PALETTE.yellow, 0.35, { side: THREE.DoubleSide }));
-      ear.rotation.set(0, 0, (side * Math.PI) / 2);
-      ear.position.set(side * 0.66, y, 0.1);
-      tl.add(ear);
+    // come nella foto: lenti con visiera su due facce del corpo (davanti e a sinistra)
+    for (const face of [0, 1]) {
+      const g = new THREE.Group();
+      g.rotation.y = -face * Math.PI / 2;
+      const lens = new THREE.Mesh(lensGeo, [rim, m, rim]);
+      lens.rotation.set(Math.PI / 2, Math.PI / 2, 0); // la scritta dritta verso la camera
+      lens.position.set(0, y, 0.48);
+      const visor = new THREE.Mesh(visorGeo, visorMat);
+      visor.rotation.x = Math.PI / 2;
+      visor.position.set(0, y + 0.02, 0.6);
+      g.add(lens, visor);
+      tl.add(g);
+      if (!face) pickable(lens, `light-${id}`);
     }
-    pickable(lens, `light-${id}`);
     anchor(tl, `light-${id}`, 0.38, y, 0.5);
     // variante a sinistra del semaforo, per gli schermi stretti
     anchor(tl, `light-${id}:left`, -0.75, y, 0.3);
   }
   shadowed(tl);
-  tl.position.set(-0.94, 0, -2.3);
+  tl.position.set(-0.94, 0, -0.7); // staccato dalla parete: prima la penetrava di circa 0,4
   tl.scale.setScalar(0.85);
-  tl.rotation.y = -0.12;
+  tl.rotation.y = 0.5; // girato di tre quarti: si vedono due facce, come in foto
   scene.add(tl);
   tl.name = 'semaforo';
 
@@ -536,7 +655,7 @@ export function buildScene(): SceneParts {
   marker.position.set(0.55, 1.71, 0.02);
   wb.add(frame, board, marker);
   shadowed(wb);
-  wb.position.set(1.66, 1.62 * 1.22, -2.36);
+  wb.position.set(1.66, 1.62 * 1.22, -1.4); // appoggiata alla parete, non dentro
   wb.scale.setScalar(1.22);
   wb.rotation.set(-0.1, -0.08, 0);
   wb.name = 'lavagna';
@@ -548,8 +667,8 @@ export function buildScene(): SceneParts {
   /* Quaderno */
   const nbMats = [mat(0xeeeeee), mat(0xeeeeee), new THREE.MeshStandardMaterial({ map: notebookTexture(), roughness: 0.6 }), mat(PALETTE.navy), mat(0xeeeeee), mat(0xeeeeee)];
   const notebook = shadowed(new THREE.Mesh(new THREE.BoxGeometry(1.7, 0.16, 2.3), nbMats));
-  notebook.rotation.y = -0.28;
-  notebook.position.set(1.91, 0.08, -1.12);
+  notebook.rotation.y = -0.5; // un po' di traverso, lasciato lì sulla scrivania
+  notebook.position.set(1.91, 0.08, 1.0);
   notebook.name = 'quaderno';
   pickable(notebook, 'quaderno');
   scene.add(notebook);

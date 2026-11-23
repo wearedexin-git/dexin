@@ -14,7 +14,7 @@ const GradeShader = {
     tDiffuse: { value: null },
     vignette: { value: 0.1 },
     grain: { value: 0.0 },
-    tint: { value: new THREE.Vector3(0.995, 1.0, 1.01) }, // bianco neutro da ufficio, come nella foto
+    tint: { value: new THREE.Vector3(1.008, 1.0, 0.985) }, // bianco leggermente caldo, da ufficio
   },
   vertexShader: /* glsl */ `
     varying vec2 vUv;
@@ -45,9 +45,9 @@ export function createPost(renderer: THREE.WebGLRenderer, scene: THREE.Scene, ca
   let ao: GTAOPass | null = null;
   if (hq) {
     ao = new GTAOPass(scene, camera, 1, 1);
-    ao.updateGtaoMaterial({ radius: 0.9, distanceExponent: 1.6, thickness: 1.2, scale: 1.25, samples: 12, distanceFallOff: 1 });
+    ao.updateGtaoMaterial({ radius: 0.4, distanceExponent: 2, thickness: 0.2, scale: 1, samples: 16, distanceFallOff: 0.6 });
     ao.updatePdMaterial({ lumaPhi: 10, depthPhi: 2, normalPhi: 3, radius: 7, rings: 2, samples: 16 });
-    ao.blendIntensity = 0.9;
+    ao.blendIntensity = 0.7;
     // l'occlusione è un effetto morbido: calcolarla a metà risoluzione non si vede, ma costa un quarto
     const full = ao.setSize.bind(ao);
     ao.setSize = (w: number, h: number) => full(Math.ceil(w / 2), Math.ceil(h / 2));

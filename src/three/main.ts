@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { buildScene, type LightId } from './scene';
-import { BeerPong, GAME_VIEW } from './game';
+import type { BeerPong } from './game'; // il gioco si scarica solo quando qualcuno lo avvia
 import { DEFAULT_DIR, instant, LABELS, objectZone, zones, type Zone, type ZoneId } from './zones';
 import { collectibles, INFO, METODO, QUIZ } from './content';
 import { createPost } from './post';
@@ -11,8 +11,7 @@ const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as 
 const canvas = $<HTMLCanvasElement>('gl');
 const labelsEl = $('labels');
 const hint = $('hint');
-hint.hidden = true;
-labelsEl.hidden = true; // etichette disattivate: l'interattività si scopre col passaggio del mouse
+hint.classList.add('is-off'); // il suggerimento compare a fine ingresso e sparisce da solo
 const backBtn = $<HTMLButtonElement>('back');
 const menu = $('menu');
 const menuBtn = $<HTMLButtonElement>('menu-btn');
@@ -23,9 +22,24 @@ const xrEl = $('xr');
 const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const portrait = () => innerWidth < innerHeight;
 
+// ritocchi di interfaccia: link alla versione classica, suggerimento più alto, etichette raggiungibili da tastiera
+// (invisibili finché non hanno il focus: l'interattività si scopre col mouse, ma da tastiera si può navigare)
+document.head.append(Object.assign(document.createElement('style'), { textContent: `
+.hint{bottom:max(52px,calc(env(safe-area-inset-bottom) + 36px))}
+.classico{position:fixed;z-index:9;right:16px;bottom:max(16px,env(safe-area-inset-bottom));font-size:12px;padding:6px 12px;opacity:.8}
+.classico:hover,.classico:focus-visible{opacity:1}
+.game-bar:not([hidden])~.classico{display:none}
+#labels .label3d{opacity:0;pointer-events:none}
+#labels .label3d:focus-visible{opacity:1}
+@media(max-width:420px){.brand{font-size:18px}.hud .pill{padding:8px 11px}}` }));
+document.body.append(Object.assign(document.createElement('a'), { className: 'pill classico', href: 'classico.html', textContent: 'Versione classica' }));
+
 /* ---------- Renderer: qualità piena, ma solo quando serve ---------- */
 
-const renderer = new THREE.WebGLRenderer({ canvas, antialias: devicePixelRatio < 2, powerPreference: 'high-performance' });
+const renderer = (() => {
+  try { return new THREE.WebGLRenderer({ canvas, antialias: devicePixelRatio < 2, powerPreference: 'high-performance' }); }
+  catch { location.replace('classico.html'); throw new Error('WebGL non disponibile'); } // senza 3D si passa alla versione classica
+})();
 renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5)); // con l'antialiasing 1,5× è indistinguibile da 2×, e costa la metà
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFShadowMap; // in questa versione di three è già filtrata (morbida)
@@ -141,8 +155,8 @@ function resize() {
   camera.updateProjectionMatrix();
   if ((mode === 'hub' || mode === 'zone') && !rig.tween) snapTo(poseFor(zone));
   hint.textContent = portrait()
-    ? 'Trascina per esplorare lo scaffale. Tocca una zona.'
-    : "Clicca su una zona dello scaffale. Alcuni segreti non hanno l'etichetta.";
+    ? 'Tocca gli oggetti per scoprirli, trascina per scorrere. Il Menu porta ovunque.'
+    : 'Clicca gli oggetti per scoprirli. Il Menu porta dove vuoi.';
   wake();
 }
 
@@ -174,7 +188,8 @@ function frame(now: number) {
 
 /** piccole animazioni degli oggetti: ogni funzione ritorna false quando ha finito */
 const anims = new Set<(dt: number) => boolean>();
-function animate(fn: (t: number, dt: number) => boolean) {
+function animate(fn: (t: number, dt: number) => boolean, always = false) {
+  if (reduceMotion && !always) return; // con "riduci movimento" gli oggetti non fanno giravolte
   let t = 0;
   anims.add((dt) => { t += dt; return fn(t, dt); });
   wake();
@@ -210,7 +225,7 @@ function tick(dt: number) {
   busy = updateLenses(dt) || busy;
   busy = updateHover(dt) || busy;
   busy = entrance.update(dt) || busy;
-  busy = game.update(dt) || busy;
+  busy = !!game?.update(dt) || busy;
   return busy;
 }
 
@@ -311,7 +326,9 @@ canvas.addEventListener('pointerdown', (e) => {
   if ((mode !== 'hub' && mode !== 'zone') || !portrait() || !zone.panPortrait) return;
   drag = { x: e.clientX, start: pan[zone.id] ?? (zone.lookPortrait ?? zone.look).x, moved: false };
 });
-addEventListener('pointerup', () => { setTimeout(() => (drag = null)); });
+let skipClick = false; // il tocco che salta l'ingresso non deve anche cliccare un oggetto
+addEventListener('pointerdown', () => { if (!entrance.done) { entrance.skip(); skipClick = true; wake(); } });
+addEventListener('pointerup', () => { setTimeout(() => { drag = null; skipClick = false; }); });
 
 canvas.addEventListener('pointermove', (e) => {
   if (!entrance.done) return;
@@ -329,13 +346,13 @@ canvas.addEventListener('pointermove', (e) => {
     }
     return;
   }
-  rig.parallaxTarget.set(e.clientX / innerWidth - 0.5, e.clientY / innerHeight - 0.5);
+  if (!reduceMotion) rig.parallaxTarget.set(e.clientX / innerWidth - 0.5, e.clientY / innerHeight - 0.5);
   if (e.pointerType === 'mouse') setHovered(pick(e));
   wake();
 });
 canvas.addEventListener('pointerleave', () => setHovered(null));
 canvas.addEventListener('click', (e) => {
-  if (!entrance.done) return;
+  if (!entrance.done || skipClick) return;
   if (mode !== 'hub' && mode !== 'zone') return;
   if (drag?.moved) return;
   const id = pick(e);
@@ -389,7 +406,10 @@ function placeLabels() {
 const found = new Set<string>();
 try { for (const id of JSON.parse(localStorage.getItem('dexin3d-eggs') ?? '[]')) found.add(id); } catch { /* storage non disponibile */ }
 
-function updateEggs() { $('eggs-count').textContent = `${found.size}/${collectibles.length}`; }
+function updateEggs() {
+  $('eggs-count').textContent = `${found.size}/${collectibles.length}`;
+  $('eggs-btn').setAttribute('aria-label', `Oggetti trovati: ${found.size} su ${collectibles.length}`);
+}
 
 function collect(id: string) {
   if (found.has(id)) return;
@@ -407,10 +427,15 @@ function collect(id: string) {
   }
 }
 
+const CLUE: Record<string, string> = {
+  alieno: 'Un ospite verde in fondo', omino: 'Un omino rosso in piedi', mano: 'Una mano verde con carattere',
+  'luce-verde': 'La luce verde del semaforo', beerpong: 'Sei bicchieri, dieci palline', quiz: 'Cinque domande sui libri',
+};
+
 function showEggs() {
   openSheet(`<p class="tag">Oggetti trovati</p><h2>${found.size} su ${collectibles.length}</h2>
-    <ul class="eggs">${collectibles.map((c) => `<li class="${found.has(c.id) ? 'is-found' : ''}">${found.has(c.id) ? '✦ ' + c.name : '✧ ???'}</li>`).join('')}</ul>
-    <p class="muted">Alcuni oggetti nascondono un segreto. Altri si guadagnano giocando.</p>`);
+    <ul class="eggs">${collectibles.map((c) => `<li class="${found.has(c.id) ? 'is-found' : ''}">${found.has(c.id) ? '✦ ' + c.name : '✧ ' + (CLUE[c.id] ?? '???')}</li>`).join('')}</ul>
+    <p class="muted">Un extra per divertirsi: il resto del sito si vede comunque.</p>`);
 }
 
 /* ---------- Animazioni degli oggetti ---------- */
@@ -468,7 +493,7 @@ function activate(id: string) {
 
   if (id === 'light-red') { flash('red'); toast('Ok, niente fretta. Il semaforo resta qui.'); }
   else if (id === 'light-yellow' || id === 'beerpong') { flash('yellow', 0); startGame(); }
-  else if (id === 'light-green') contact();
+  else if (id === 'light-green') contact(true);
   else if (id === 'pizza') { toast('Sto in call! Ripassa tra cinque minuti.'); wobble(rootOf('pizza')!); }
   else if (id === 'alieno') { squash(props.alien); collect('alieno'); }
   else if (id === 'omino') { hop(props.omino); collect('omino'); }
@@ -489,22 +514,9 @@ function activate(id: string) {
   }
 }
 
-/* Beer pong */
+/* Beer pong: un extra facoltativo, il suo codice si scarica solo alla prima partita */
 
-const game = new BeerPong(parts, {
-  canvas,
-  wake: () => wake(),
-  onScore: (hits, total, left) => { $('score').textContent = `Bicchieri ${hits}/${total} · Palline ${left}`; },
-  onTip: (t) => { $('game-tip').textContent = t; },
-  onEnd: (win, hits) => setTimeout(() => {
-    if (win) collect('beerpong');
-    openSheet(win
-      ? `<p class="tag">Beer pong</p><h2>Tutti dentro.</h2><p>Sei bicchieri su sei. Con questa mira, parliamo del tuo progetto?</p>
-         <div class="row"><button class="cta" data-act="contact">Parliamo</button><button class="pill dark" data-act="exit">Torna alla zona</button></div>`
-      : `<p class="tag">Beer pong</p><h2>Palline finite.</h2><p>${hits} bicchieri su 6. Ancora uno?</p>
-         <div class="row"><button class="cta" data-act="retry">Riprova</button><button class="pill dark" data-act="exit">Torna alla zona</button></div>`);
-  }, 500),
-});
+let game: BeerPong | undefined;
 
 // durante il gioco quaderno, mano, vinile, lavagna e semaforo si spostano per liberare la corsia e la vista
 const LANE = ['quaderno', 'mano', 'vinile', 'lavagna', 'semaforo'];
@@ -516,31 +528,51 @@ function clearLane(clear: boolean) {
     if (!clear) o.visible = true;
     if (o.userData.blob) o.userData.blob.visible = !clear;
     animate((t) => {
-      const k = Math.min(1, t / 0.35);
+      const k = reduceMotion ? 1 : Math.min(1, t / 0.35);
       o.scale.setScalar(THREE.MathUtils.lerp(from, to, ease(k)));
       if (k >= 1 && clear) o.visible = false;
       return k < 1;
-    });
+    }, true);
   }
 }
 
-function startGame() {
+async function startGame() {
   if (mode === 'game') return;
+  mode = 'game'; // blocca i doppi clic mentre il gioco si carica
+  let view;
+  try {
+    const m = await import('./game');
+    view = m.GAME_VIEW;
+    game ??= new m.BeerPong(parts, {
+      canvas,
+      wake: () => wake(),
+      onScore: (hits, total, left) => { $('score').textContent = `Bicchieri ${hits}/${total} · Palline ${left}`; },
+      onTip: (t) => { $('game-tip').textContent = t; },
+      onEnd: (win, hits) => setTimeout(() => {
+        if (win) collect('beerpong');
+        openSheet(win
+          ? `<p class="tag">Beer pong</p><h2>Tutti dentro.</h2><p>Sei bicchieri su sei. Con questa mira, parliamo del tuo progetto?</p>
+             <div class="row"><button class="cta" data-act="contact">Parliamo</button><button class="pill dark" data-act="exit">Torna alla zona</button></div>`
+          : `<p class="tag">Beer pong</p><h2>Palline finite.</h2><p>${hits} bicchieri su 6. Ancora uno?</p>
+             <div class="row"><button class="cta" data-act="retry">Riprova</button><button class="pill dark" data-act="exit">Torna alla zona</button></div>`);
+      }, 500),
+    });
+  } catch { mode = 'zone'; lensTarget.yellow = IDLE.yellow; toast('Il gioco non si è caricato. Riprova tra poco.'); return; }
+  if ((mode as Mode) !== 'game') return; // nel frattempo hai cambiato idea
   clearLane(true);
-  mode = 'game';
   zone = zones.gioco;
   setHovered(null);
   backBtn.hidden = true;
   lensTarget.yellow = 1.6;
   $('game-bar').hidden = false;
   $('game-tip').hidden = false;
-  game.start();
-  flyTo({ ...GAME_VIEW, fov: portrait() ? 58 : 44 }, 1.4);
+  game!.start();
+  flyTo({ ...view, fov: portrait() ? 58 : 44 }, 1.4);
 }
 
 function exitGame() {
   if (mode !== 'game') return;
-  game.stop();
+  game?.stop();
   clearLane(false);
   lensTarget.yellow = IDLE.yellow;
   $('game-bar').hidden = true;
@@ -572,24 +604,25 @@ function exitXR() {
   flyTo(poseFor(zones.tech), 1.2);
 }
 
-/* Contatti */
+/* Contatti: raggiungibili in un clic da ovunque (pulsante "Contatti" in alto, o dal Menu) */
 
-function contact() {
-  flash('green', 2500);
-  collect('luce-verde');
+const MAIL = 'hello@wearedexin.com';
+
+function contact(light = false) {
+  if (light) { flash('green', 2500); collect('luce-verde'); } // solo dal semaforo conta come oggetto trovato
   openSheet(`
-    <p class="tag">Luce verde</p>
+    <p class="tag">Contatti</p>
     <h2>Parliamo del tuo progetto.</h2>
+    <p>Scrivici a <a href="mailto:${MAIL}">${MAIL}</a>, oppure usa il modulo: si apre la tua posta con il messaggio già pronto.</p>
     <form class="form" id="contact">
       <label>Nome <input name="name" autocomplete="name" required></label>
-      <label>Email <input name="email" type="email" autocomplete="email" required></label>
-      <label>Di cosa hai bisogno? <textarea name="msg" rows="3"></textarea></label>
-      <button class="cta">Invia</button>
-      <p class="muted" id="form-note"></p>
+      <label>Di cosa hai bisogno? <textarea name="msg" rows="3" required></textarea></label>
+      <button class="cta">Scrivi la mail</button>
     </form>`);
   $('contact').addEventListener('submit', (e) => {
     e.preventDefault();
-    $('form-note').textContent = 'Prototipo: il modulo non invia ancora nulla.';
+    const f = new FormData(e.target as HTMLFormElement);
+    location.href = `mailto:${MAIL}?subject=${encodeURIComponent('Dal sito: ' + f.get('name'))}&body=${encodeURIComponent(f.get('msg') as string)}`;
   });
 }
 
@@ -612,7 +645,7 @@ function quiz(step = 0, score = 0) {
     b.classList.add(ok ? 'is-ok' : 'is-ko');
     sheetBody.querySelector<HTMLElement>(`.answer[data-i="${q.ok}"]`)!.classList.add('is-ok');
     sheetBody.querySelectorAll<HTMLButtonElement>('.answer').forEach((x) => (x.disabled = true));
-    setTimeout(() => quiz(step + 1, score + (ok ? 1 : 0)), 800);
+    setTimeout(() => sheet.open && quiz(step + 1, score + (ok ? 1 : 0)), 800); // se l'hai chiuso, non riappare
   }));
 }
 
@@ -626,7 +659,7 @@ sheet.addEventListener('click', (e) => {
   const t = e.target as HTMLElement;
   const act = t.closest<HTMLElement>('[data-act]')?.dataset.act;
   if (t === sheet || t.closest('[data-close]')) sheet.close();
-  else if (act === 'retry') { sheet.close(); game.start(); }
+  else if (act === 'retry') { sheet.close(); game?.start(); }
   else if (act === 'exit') { sheet.close(); exitGame(); }
   else if (act === 'quiz') quiz();
   else if (act === 'contact') { sheet.close(); exitGame(); setTimeout(contact, mode === 'game' ? 900 : 0); }
@@ -648,16 +681,17 @@ function setMenu(open: boolean) {
   if (open) menu.querySelector('button')?.focus();
 }
 
+function leave() { setMenu(false); exitGame(); exitXR(); }
 menuBtn.addEventListener('click', () => setMenu(menu.hidden));
 menu.addEventListener('click', (e) => {
   const b = (e.target as HTMLElement).closest<HTMLElement>('[data-zone],[data-action]');
   if (!b) return;
-  setMenu(false);
-  if (mode === 'game') exitGame();
-  if (mode === 'xr') exitXR();
+  leave();
   if (b.dataset.zone) setTimeout(() => goZone(b.dataset.zone as ZoneId), mode === 'zone' ? 0 : 50);
-  else if (b.dataset.action === 'contact') contact();
+  else contact();
 });
+// "Contatti" sempre visibile accanto al Menu: un clic da qualsiasi zona, anche durante un gioco
+menuBtn.before(Object.assign(document.createElement('button'), { className: 'pill', textContent: 'Contatti', onclick: () => { leave(); contact(); } }));
 backBtn.addEventListener('click', () => goZone('hub'));
 $('quit').addEventListener('click', exitGame);
 $('xr-exit').addEventListener('click', exitXR);
@@ -671,7 +705,8 @@ addEventListener('keydown', (e) => {
     else if (mode === 'xr') exitXR();
     else if (mode === 'zone') goZone('hub');
   }
-  if (mode === 'game' && (e.key === 'Enter' || e.key === ' ')) { game.keyboardThrow(0.55, 0); e.preventDefault(); }
+  // Invio/Spazio tirano la pallina, ma non se il focus è su un pulsante (altrimenti "Esci dal gioco" non si attiva da tastiera)
+  if (mode === 'game' && (e.key === 'Enter' || e.key === ' ') && !(e.target as HTMLElement).closest('button')) { game?.keyboardThrow(0.55, 0); e.preventDefault(); }
 });
 addEventListener('resize', resize);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) wake(); });
@@ -686,6 +721,7 @@ const entrance = createIntro(
     onDone: () => {
       lift.clear(); // le basi per il "sollevamento" al passaggio si leggono ora, a oggetti fermi
       if (startZone !== 'hub') goZone(startZone);
+      else { hint.classList.remove('is-off'); setTimeout(() => hint.classList.add('is-off'), 7000); }
       wake();
     },
   },
@@ -755,7 +791,7 @@ if (import.meta.env.DEV) {
         return raycaster.ray.intersectPlane(pl, out) ? out.toArray().map((v) => Math.round(v * 100) / 100) : null;
       },
       render() { tick(0); draw(); placeLabels(); },
-      game,
+      get game() { return game; },
     },
   });
 }
