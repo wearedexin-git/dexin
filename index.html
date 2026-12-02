@@ -8,6 +8,7 @@
     <meta name="theme-color" content="#000000" />
     <link rel="stylesheet" href="/src/styles.css" />
     <link rel="stylesheet" href="/src/three/three.css" />
+    <noscript><style>.loader{display:none!important}</style></noscript>
   </head>
   <body class="is-3d">
     <a class="skip" href="#menu-list">Vai al menu</a>
@@ -58,7 +59,10 @@
       </div>
     </div>
 
-    <div class="loader" id="loader" aria-hidden="true"><span></span></div>
+    <!-- Loader di marca: scritta Inter ExtraBold e tre puntini che si animano; poi sfuma e ci si trova sulla scrivania (tutto in CSS) -->
+    <div class="loader" id="loader" aria-hidden="true">
+      <p class="loader-title" lang="en"><b>Human Intelligence</b><b class="out">Multiplied<i class="loader-dots"><i></i><i></i><i></i></i></b></p>
+      </div>
 
     <dialog class="sheet" id="sheet">
       <button class="close" data-close aria-label="Chiudi">×</button>

@@ -1,3 +1,5 @@
+@import '@fontsource/inter/latin-800.css';
+@import '@fontsource/inter/latin-800-italic.css';
 /* Prova 3D: canvas a tutto schermo + etichette HTML agganciate agli oggetti */
 
 #stage3d { position: fixed; inset: 0; background: #f3f1ed; touch-action: none; }
@@ -117,3 +119,27 @@
 
 .label3d.compact .text { display: none; }
 .label3d.compact .dot { width: 18px; height: 18px; margin-left: -9px; margin-top: -9px; }
+
+/* ---------- Loader di marca (nero, Inter ExtraBold, puntini che si animano) ---------- */
+.is-3d .loader { display: grid; place-items: center; background: #000; overflow: hidden; clip-path: inset(0); transition: clip-path .8s cubic-bezier(.76, 0, .24, 1), visibility 0s .8s; }
+/* uscita: il nero sale come un sipario e scopre la scrivania (e intanto partono gli oggetti) */
+.is-3d .loader.is-off { opacity: 1; clip-path: inset(0 0 100% 0); visibility: hidden; }
+.loader-title {
+  margin: 0; text-align: center; color: #fff; text-transform: uppercase;
+  font: 800 clamp(26px, 5.8vw, 14vh) / .98 "Inter", ui-sans-serif, -apple-system, "SF Pro Display", "Segoe UI", Roboto, sans-serif; letter-spacing: -.01em;
+}
+.loader-title b { display: block; font-weight: 800; } /* non <span>: la vecchia regola ".loader span" in styles.css li trasformerebbe in cerchi che girano */
+.loader-title .out { display: table; margin: 0 auto; position: relative; font-style: italic; color: #000; -webkit-text-stroke: max(3px, .06em) #fff; paint-order: stroke fill; } /* contorno pulito: il riempimento nero copre la metà interna del tratto e le sovrapposizioni dei glifi */
+.loader-dots { position: absolute; left: 100%; bottom: .12em; display: flex; gap: .14em; margin-left: .24em; font-style: normal; animation: loader-in-dots .4s .9s backwards; }
+.loader-dots i { box-sizing: border-box; width: .2em; height: .2em; border-radius: 50%; background: #000; border: max(2px, .03em) solid #fff; opacity: .2; animation: loader-dot 1.2s infinite; transition: background-color .25s; } /* solo contorno, come "Multiplied" */
+.loader-dots i:nth-child(2) { animation-delay: .2s; }
+.loader-dots i:nth-child(3) { animation-delay: .4s; }
+.loader.is-go .loader-dots i { animation: none; opacity: 1; background: #fff; } /* al via si riempiono */
+@keyframes loader-dot { 0%, 100% { opacity: .2; transform: translateY(0); } 30% { opacity: 1; transform: translateY(-.1em); } 60% { opacity: .2; transform: translateY(0); } }
+/* entrata: ogni riga sale e si rivela dal basso, una dopo l'altra; poi arrivano i puntini */
+.loader-title b { animation: loader-in .8s cubic-bezier(.2, .8, .2, 1) backwards; }
+.loader-title b:nth-child(2) { animation-delay: .3s; }
+@keyframes loader-in { from { transform: translateY(35%); clip-path: inset(100% -10% -20% -10%); } to { transform: none; clip-path: inset(-20% -10% -20% -10%); } }
+@keyframes loader-in-dots { from { opacity: 0; } }
+@media (max-aspect-ratio: 1/1) { .loader-title { font-size: 7.2vw; } } /* telefono in verticale */
+@media (prefers-reduced-motion: reduce) { .loader-title b, .loader-dots { animation: none; } .is-3d .loader { transition: none; } }

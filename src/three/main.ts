@@ -768,9 +768,16 @@ resize();
 const startZone = (location.hash.slice(1) as ZoneId) in zones ? (location.hash.slice(1) as ZoneId) : 'hub';
 snapTo(poseFor(zones.hub)); // si apre già sull'inquadratura della foto: solo mobile, parete e poster
 renderer.compile(scene, camera);
+// loader di marca: almeno 1,8 s dall'apertura (subito con "riduci movimento"); al via i puntini si riempiono, il nero sale come un sipario e parte l'ingresso
 requestAnimationFrame(() => {
-  $('loader').classList.add('is-off');
-  wake(4000); // il tempo dell'ingresso degli oggetti
+  const loader = $('loader');
+  setTimeout(() => {
+    loader.classList.add('is-go');
+    setTimeout(() => {
+      loader.classList.add('is-off');
+      wake(4000); // il tempo dell'ingresso degli oggetti
+    }, reduceMotion ? 0 : 450);
+  }, reduceMotion ? 0 : Math.max(0, 1800 - performance.now()));
 });
 
 // solo in sviluppo: per i test automatici, avanza la simulazione senza aspettare il browser
