@@ -12,6 +12,7 @@ const canvas = $<HTMLCanvasElement>('gl');
 const labelsEl = $('labels');
 const hint = $('hint');
 hint.classList.add('is-off'); // il suggerimento compare a fine ingresso e sparisce da solo
+hint.setAttribute('role', 'status'); // letto dai lettori di schermo, senza rubare il focus
 const backBtn = $<HTMLButtonElement>('back');
 const menu = $('menu');
 const menuBtn = $<HTMLButtonElement>('menu-btn');
@@ -29,7 +30,10 @@ document.head.append(Object.assign(document.createElement('style'), { textConten
 .classico{position:fixed;z-index:9;right:16px;bottom:max(16px,env(safe-area-inset-bottom));font-size:12px;padding:6px 12px;opacity:.8}
 .classico:hover,.classico:focus-visible{opacity:1}
 .game-bar:not([hidden])~.classico{display:none}
-#labels .label3d{opacity:0;pointer-events:none}
+#labels .label3d{opacity:0;pointer-events:none;transition:opacity .4s}
+#labels .label3d.cue{opacity:1}
+#labels .label3d.cue .text{background:var(--paper);color:var(--ink)}
+@media(prefers-reduced-motion:reduce){.label3d.cue .dot::after{animation:none}}
 #labels .label3d:focus-visible{opacity:1}
 @media(max-width:420px){.brand{font-size:18px}.hud .pill{padding:8px 11px}}` }));
 document.body.append(Object.assign(document.createElement('a'), { className: 'pill classico', href: 'classico.html', textContent: 'Versione classica' }));
@@ -154,9 +158,6 @@ function resize() {
   camera.aspect = innerWidth / innerHeight;
   camera.updateProjectionMatrix();
   if ((mode === 'hub' || mode === 'zone') && !rig.tween) snapTo(poseFor(zone));
-  hint.textContent = portrait()
-    ? 'Tocca gli oggetti per scoprirli, trascina per scorrere. Il Menu porta ovunque.'
-    : 'Clicca gli oggetti per scoprirli. Il Menu porta dove vuoi.';
   wake();
 }
 
@@ -238,11 +239,14 @@ function goZone(id: ZoneId) {
   mode = id === 'hub' ? 'hub' : 'zone';
   setMenu(false);
   setHovered(null);
-  hint.classList.add('is-off');
+  cueOff();
   backBtn.hidden = id === 'hub';
   document.title = id === 'hub' ? 'Dexin — UXE & comunicazione' : `${z.title} — Dexin`;
   history.replaceState(null, '', location.pathname + location.search + (id === 'hub' ? '' : `#${id}`));
-  flyTo(poseFor(z), id === 'hub' ? 1.4 : 1.2);
+  flyTo(poseFor(z), id === 'hub' ? 1.4 : 1.2, () => {
+    // prima volta in una zona: l'etichetta dell'oggetto principale si accende per un attimo
+    if (guide && id !== 'hub') { guide = false; cue(MAIN[id as string]); }
+  });
 }
 
 /* ---------- Semaforo: lenti che si accendono ---------- */
@@ -327,7 +331,9 @@ canvas.addEventListener('pointerdown', (e) => {
   drag = { x: e.clientX, start: pan[zone.id] ?? (zone.lookPortrait ?? zone.look).x, moved: false };
 });
 let skipClick = false; // il tocco che salta l'ingresso non deve anche cliccare un oggetto
-addEventListener('pointerdown', () => { if (!entrance.done) { entrance.skip(); skipClick = true; wake(); } });
+addEventListener('pointerdown', () => { cueOff(); if (!entrance.done) { entrance.skip(); skipClick = true; wake(); } });
+addEventListener('keydown', cueOff);
+addEventListener('wheel', cueOff, { passive: true });
 addEventListener('pointerup', () => { setTimeout(() => { drag = null; skipClick = false; }); });
 
 canvas.addEventListener('pointermove', (e) => {
@@ -341,7 +347,7 @@ canvas.addEventListener('pointermove', (e) => {
       pan[zone.id] = THREE.MathUtils.clamp(drag.start - (dx / innerWidth) * zone.spanPortrait, min, max);
       rig.tween = null;
       snapTo(poseFor(zone));
-      hint.classList.add('is-off');
+      cueOff();
       wake();
     }
     return;
@@ -486,7 +492,7 @@ function pullBook(book: THREE.Object3D) {
 /* ---------- Azioni ---------- */
 
 function activate(id: string) {
-  hint.classList.add('is-off');
+  cueOff();
   const target = objectZone[id];
   // un oggetto di un'altra zona (o dallo scaffale intero) prima ti porta lì; gli easter egg reagiscono subito
   if (target && !instant.has(id) && (mode === 'hub' || target !== zone.id)) { goZone(target); return; }
@@ -711,6 +717,28 @@ addEventListener('keydown', (e) => {
 addEventListener('resize', resize);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) wake(); });
 
+/* ---------- Guida leggera: indizi al momento giusto, mai ripetuti a chi li ha già visti ---------- */
+
+let guide = true;
+let guideTimer = 0;
+let cued: HTMLElement | undefined;
+const MAIN: Record<string, string> = { gioco: 'beerpong', processo: 'lavagna', tech: 'visore', team: 'libri', casestudy: 'poster-margarita' };
+try { guide = !localStorage.getItem('dexin3d-guida'); } catch { /* storage non disponibile: una sola volta per visita */ }
+function seen() { try { localStorage.setItem('dexin3d-guida', '1'); } catch { /* ignora */ } }
+function cueOff() {
+  clearTimeout(guideTimer);
+  cued?.classList.remove('cue');
+  cued = undefined;
+  hint.classList.add('is-off');
+}
+function cue(id: string) {
+  seen();
+  cued = labelEls.find((l) => l.dataset.id === id);
+  cued?.classList.add('cue');
+  guideTimer = setTimeout(cueOff, 5000);
+  wake();
+}
+
 /* ---------- Ingresso degli oggetti ---------- */
 
 const ARRIVALS = ['pizza', 'blu', 'pila', 'semaforo', 'lavagna', 'quaderno', 'mano', 'vinile', 'visore', 'divano', 'omino', 'libri', 'alieno'];
@@ -721,7 +749,13 @@ const entrance = createIntro(
     onDone: () => {
       lift.clear(); // le basi per il "sollevamento" al passaggio si leggono ora, a oggetti fermi
       if (startZone !== 'hub') goZone(startZone);
-      else { hint.classList.remove('is-off'); setTimeout(() => hint.classList.add('is-off'), 7000); }
+      else if (guide) {
+        // suggerimento d'avvio (7 s); se il visitatore non tocca nulla, a 9 s un solo invito sulla zona Gioco & contatti
+        seen();
+        hint.textContent = `${matchMedia('(hover:none)').matches ? 'Tocca' : 'Clicca'} gli oggetti per scoprirli.`;
+        hint.classList.remove('is-off');
+        guideTimer = setTimeout(() => { hint.classList.add('is-off'); guideTimer = setTimeout(() => cue('zone:gioco'), 2000); }, 7000);
+      }
       wake();
     },
   },
