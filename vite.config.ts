@@ -17,7 +17,7 @@ function prerenderClassico(): Plugin {
   };
 }
 
-// Due pagine: il sito 3D (index) e la vecchia versione con i video (video), tenuta come archivio
+// Pagine: il sito 3D (index) e la vista standard (classico)
 // base: il sito è pubblicato su GitHub Pages in https://wearedexin-git.github.io/dexin/
 export default defineConfig({
   base: '/dexin/',
@@ -26,7 +26,6 @@ export default defineConfig({
     rollupOptions: {
       input: {
         main: resolve(__dirname, 'index.html'),
-        video: resolve(__dirname, 'video.html'),
         classico: resolve(__dirname, 'classico.html'),
       },
     },

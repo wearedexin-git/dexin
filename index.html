@@ -4,7 +4,7 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <title>Dexin — UXE &amp; comunicazione</title>
-    <meta name="description" content="Dexin è uno studio di UX engineering e comunicazione. Esplora il nostro scaffale in 3D." />
+    <meta name="description" content="Dexin è uno studio di UX engineering e comunicazione. Esplora la nostra scrivania in 3D." />
     <meta name="theme-color" content="#000000" />
     <link rel="stylesheet" href="/src/styles.css" />
     <link rel="stylesheet" href="/src/three/three.css" />
@@ -13,7 +13,7 @@
   <body class="is-3d">
     <a class="skip" href="#menu-list">Vai al menu</a>
 
-    <main id="stage3d" aria-label="Scaffale Dexin esplorabile in 3D">
+    <main id="stage3d" aria-label="Scrivania Dexin esplorabile in 3D">
       <canvas id="gl" aria-hidden="true"></canvas>
       <div id="labels"></div>
     </main>
@@ -31,7 +31,7 @@
     <!-- Navigazione classica: sempre disponibile, accessibile da tastiera e lettori di schermo -->
     <nav class="menu" id="menu" hidden>
       <ul id="menu-list">
-        <li><button data-zone="hub">Tutto lo scaffale</button></li>
+        <li><button data-zone="hub">Tutta la scrivania</button></li>
         <li><button data-zone="gioco">Gioco &amp; contatti</button></li>
         <li><button data-zone="processo">Processo</button></li>
         <li><button data-zone="tech">Tech &amp; XR</button></li>
@@ -41,7 +41,7 @@
       </ul>
     </nav>
 
-    <button class="pill back" id="back" hidden>← Torna allo scaffale</button>
+    <button class="pill back" id="back" hidden>← Torna alla scrivania</button>
 
     <p class="hint" id="hint"></p>
 

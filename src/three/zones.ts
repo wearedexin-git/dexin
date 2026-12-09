@@ -1,5 +1,5 @@
-// Le zone dello scaffale: ognuna è un'inquadratura della camera con le sue etichette.
-// Coordinate: piano del mobile a y = 0, parete a z = -2.6; lo scaffale va da x ≈ -7 a x ≈ 17.
+// Le zone della scrivania: ognuna è un'inquadratura della camera con le sue etichette.
+// Coordinate: piano della scrivania a y = 0, parete a z = -2.6; la scrivania va da x ≈ -10 a x ≈ 19.
 
 import * as THREE from 'three';
 
@@ -32,41 +32,45 @@ export const DEFAULT_DIR = V(-0.24, 0.42, 1).normalize();
 
 export const zones: Record<ZoneId, Zone> = {
   hub: {
-    id: 'hub', title: 'Lo scaffale',
+    id: 'hub', title: 'La scrivania',
     // su schermi orizzontali la vista d'insieme usa la stessa camera della foto IMG_6041 (calibrata)
-    photo: { pos: V(-4.89, 12.03, 14.3), look: V(2.8, 4.45, -1.5), vfov: 39 },
-    look: V(3.5, 3.0, -1.2), lookPortrait: V(-2.3, 2.6, -1.2),
-    span: 22, spanPortrait: 8, panPortrait: [-4, 12],
+    // 2/12: scrivania vista dall'alto (~40°), tutta la fila di oggetti nel quadro. Prima: la camera della foto,
+    // pos V(-4.89, 12.03, 14.3), look V(2.8, 4.45, -1.5), vfov 39 (per tornare indietro basta rimetterla)
+    // 7/12: riquadrata sugli oggetti veri (poster Macchiato compreso, con margine sotto i pulsanti in alto), stessa direzione di prima
+    // (spostata in avanti e un po' stretta). Prima: pos V(-2.6, 18.4, 16.4), look V(4.2, 3.4, -0.4), vfov 34.1
+    photo: { pos: V(-3.05, 19.94, 14.84), look: V(3.75, 4.94, -1.96), vfov: 33 },
+    look: V(3.5, 3.0, -1.2), lookPortrait: V(-2.3, 5.4, -1.2),
+    span: 22, spanPortrait: 10.75, panPortrait: [-4, 12],
     labels: [],
   },
   gioco: {
     id: 'gioco', title: 'Gioco & contatti',
-    look: V(-3.1, 1.0, -1.4), lookPortrait: V(-2.0, 1.1, -1.4),
-    span: 12.5, spanPortrait: 6.4,
+    look: V(-1.85, 0.6, -1.4), lookPortrait: V(-1.75, 0.5, -1.4),
+    span: 10, spanPortrait: 6.4,
     labels: ['light-red', 'light-yellow', 'light-green', 'beerpong'],
     hubLabel: true,
   },
   processo: {
     id: 'processo', title: 'Processo',
-    look: V(1.0, 1.3, -1.4), lookPortrait: V(1.9, 2.0, -1.4), span: 12, spanPortrait: 5.6,
-    labels: ['lavagna', 'quaderno'],
+    look: V(1.45, 4.4, -1.4), lookPortrait: V(1.4, 4.2, -1.4), span: 9, spanPortrait: 5,
+    labels: ['lavagna'],
     hubLabel: true,
   },
   tech: {
     id: 'tech', title: 'Tech & XR',
-    look: V(5.6, 0.3, -1.2), lookPortrait: V(4.8, 1.2, -1.2), span: 8.5, spanPortrait: 5.4,
-    labels: ['visore', 'vinile'],
+    look: V(4.3, 0.3, -1.0), lookPortrait: V(5.4, 0, -1.2), span: 11.25, spanPortrait: 7, panPortrait: [3.5, 8],
+    labels: ['macbook', 'ipad', 'visore', 'vinile'],
     hubLabel: true,
   },
   team: {
     id: 'team', title: 'Team & metodo',
-    look: V(11.0, 2.7, -1.3), lookPortrait: V(11.0, 2.8, -1.3), span: 15, spanPortrait: 6.4,
+    look: V(10, 2.1, -1.3), lookPortrait: V(10, 1.8, -1.3), span: 16.5, spanPortrait: 8.25,
     labels: ['persona-1', 'persona-2', 'persona-3', 'libri'],
     hubLabel: true,
   },
   casestudy: {
     id: 'casestudy', title: 'Case study',
-    look: V(3.15, 7.2, -2.6), lookPortrait: V(-1.95, 7.6, -2.6),
+    look: V(3.15, 8.3, -2.6), lookPortrait: V(-1.95, 8.2, -2.6),
     span: 15, spanPortrait: 5.5, panPortrait: [-1.95, 8.25],
     dir: V(0, 0.06, 1).normalize(),
     labels: ['poster-margarita', 'poster-macchiato'],
@@ -77,14 +81,14 @@ export const zones: Record<ZoneId, Zone> = {
 /** a quale zona appartiene un oggetto cliccabile */
 export const objectZone: Record<string, ZoneId> = {
   'light-red': 'gioco', 'light-yellow': 'gioco', 'light-green': 'gioco', beerpong: 'gioco', pizza: 'gioco',
-  lavagna: 'processo', quaderno: 'processo',
-  visore: 'tech', vinile: 'tech', mano: 'tech',
+  lavagna: 'processo',
+  visore: 'tech', vinile: 'tech', macbook: 'tech', ipad: 'tech',
   'persona-1': 'team', 'persona-2': 'team', 'persona-3': 'team', libri: 'team', divano: 'team', omino: 'team', alieno: 'team',
   'poster-margarita': 'casestudy', 'poster-macchiato': 'casestudy',
 };
 
-/** oggetti che reagiscono subito anche dallo scaffale intero (gli easter egg) */
-export const instant = new Set(['alieno', 'omino', 'mano', 'pizza']);
+/** oggetti che reagiscono subito anche dalla scrivania intera (gli easter egg) */
+export const instant = new Set(['alieno', 'omino', 'pizza']);
 
 export const LABELS: Record<string, string> = {
   'light-red': 'Non oggi',
@@ -92,7 +96,8 @@ export const LABELS: Record<string, string> = {
   'light-green': 'Parliamo',
   beerpong: 'Beer pong',
   lavagna: 'Il processo',
-  quaderno: 'Appunti',
+  macbook: 'Scrivici',
+  ipad: 'Musica',
   visore: 'Indossa il visore',
   vinile: 'Lato A',
   'persona-1': 'Chi è?',

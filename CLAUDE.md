@@ -1,6 +1,6 @@
 # Dexin: sito immersivo 3D
 
-Sito di Dexin, agenzia di UXE e comunicazione. È lo scaffale dell'ufficio ricostruito in 3D con Three.js:
+Sito di Dexin, agenzia di UXE e comunicazione. È la scrivania dell'ufficio ricostruita in 3D con Three.js:
 oggetti cliccabili, zone tematiche, il minigioco beer pong e 6 collezionabili.
 Riferimento visivo: la foto IMG_6041 (`public/img/6041-2400.jpg`), con stessa inquadratura 3:2, parete bianca, poster e mobile bianco.
 Riferimento per la costruzione e l'animazione degli oggetti: pradiplabs.dev (forme procedurali, ingresso da sinistra a destra).
@@ -18,7 +18,7 @@ Riferimento per la costruzione e l'animazione degli oggetti: pradiplabs.dev (for
   (es. RectAreaLight costa 240 KB: si usa uno SpotLight molto sfumato).
 
 ## Stack e comandi
-Vite + TypeScript + Three.js 0.187, pagine multiple: `index.html` è il sito 3D, `video.html` la vecchia versione d'archivio.
+Vite + TypeScript + Three.js 0.187, pagine multiple: `index.html` è il sito 3D, `classico.html` la vista standard.
 ```bash
 npm run dev      # http://localhost:5173 (in Claude Desktop: preview "dexin" da .claude/launch.json)
 npm run build    # tsc --noEmit + build in dist/
@@ -28,7 +28,9 @@ npm run build    # tsc --noEmit + build in dist/
 | File | Contenuto |
 | --- | --- |
 | `src/three/scene.ts` | Luci, parete, mobile, zona Gioco & contatti (semaforo, bicchieri, pizza, lavagna, quaderno), texture disegnate |
-| `src/three/props.ts` | Poster, mano verde, visori, vinile, divano con i personaggi, omino, libri, alieno |
+| `src/three/devices.ts` | MacBook e iPad con gli schermi Dexin (aprono i contatti) |
+| `src/three/props.ts` | Poster, visori, vinile, divano con i personaggi, omino, libri, alieno |
+| `src/three/music.ts` | Lettore musicale dell'iPad: brani generati con WebAudio |
 | `src/three/zones.ts` | Zone (inquadrature della camera) e appartenenza degli oggetti |
 | `src/three/content.ts` | Testi dei pannelli, collezionabili e quiz (**segnaposto da sostituire**) |
 | `src/three/game.ts` | Beer pong sul mobile |
@@ -50,10 +52,10 @@ Il beer pong deve restare vincibile 6/6 con i tiri
 `[[0.12,0],[0.356,-1.41],[0.356,1.41],[0.593,-2.83],[0.593,0],[0.593,2.83]]`.
 
 ## Stato
-Fatto: pizza e biglietto, poster, mano verde, bicchieri, visori, lavagna, quaderno, libri, lenti, mobile e sfondo.
+Fatto: pizza e biglietto, poster, MacBook e iPad (la mano verde è stata eliminata), bicchieri, visori, lavagna, quaderno, libri, lenti, mobile e sfondo.
 
 Da fare:
-1. **Mano verde:** ritocco con le foto dall'ufficio (fronte, lato, retro/alto), quando arrivano.
+1. ~~Mano verde~~: eliminata il 2/12.
 2. **Camera iniziale:** ritarare la schermata iniziale sulla foto (oggi è più frontale e larga). Sposta tutte le zone: va fatto con cautela.
 3. **Testi veri:** team e case study in `content.ts`.
 4. **Pubblicazione online:** per condividere il sito.

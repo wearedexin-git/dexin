@@ -11,7 +11,7 @@ const BALL_R = 0.2;
 const BALLS = 10;
 const START = new THREE.Vector3(-0.2, 1.0, -0.9);
 const HIT_R = CUP.top - 0.08;
-const SHELF = { x0: -10.5, x1: 19.5, back: -2.6, front: 3.8 }; // la scrivania è profonda ≈70 cm (z da -2,6 a 3,8)
+const DESK = { x0: -4.6, x1: 13.4, back: -2.6, front: 3.8 }; // la scrivania è profonda ≈70 cm (z da -2,6 a 3,8)
 
 // triangolo con la punta verso chi tira: righe lungo x, bicchieri lungo z
 // il triangolo sta nella fascia vicina alla parete, dove sono anche gli altri oggetti
@@ -212,7 +212,7 @@ export class BeerPong {
       }
     }
     // piano del mobile e parete
-    if (b.p.y < BALL_R && b.p.x > SHELF.x0 && b.p.x < SHELF.x1 && b.p.z > SHELF.back && b.p.z < SHELF.front) {
+    if (b.p.y < BALL_R && b.p.x > DESK.x0 && b.p.x < DESK.x1 && b.p.z > DESK.back && b.p.z < DESK.front) {
       b.p.y = BALL_R;
       b.v.y = -b.v.y * 0.55;
       b.v.x *= 0.8;

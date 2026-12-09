@@ -6,6 +6,7 @@ import { DEFAULT_DIR, instant, LABELS, objectZone, zones, type Zone, type ZoneId
 import { collectibles, INFO, METODO, QUIZ } from './content';
 import { createPost } from './post';
 import { createIntro } from './intro';
+import { onPadChange, padStop, padTouch } from './devices';
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const canvas = $<HTMLCanvasElement>('gl');
@@ -59,6 +60,7 @@ const pmrem = new THREE.PMREMGenerator(renderer);
 scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
 scene.environmentIntensity = 0.3;
 pmrem.dispose();
+parts.mood.apply(); // la lampada decide quanta luce ambiente c'è
 
 // ombre di contatto: una macchia morbida sotto ogni oggetto lo "appoggia" sul piano
 const blobTex = (() => {
@@ -77,8 +79,8 @@ const blobMat = new THREE.MeshBasicMaterial({ map: blobTex, transparent: true, d
 const CONTACT: [string, number, number, number?, number?][] = [
   // oggetto, larghezza, profondità, spostamento x, spostamento z (in coordinate dell'oggetto)
   ['pila', 1.3, 1.3], ['blu', 2.3, 0.9, 1.12, 0], ['semaforo', 1.6, 1.6], ['lavagna', 3.0, 0.7, 0, 0.3],
-  ['quaderno', 2.2, 2.8], ['mano', 1.0, 1.0], ['visore', 2.8, 1.8], ['vinile', 1.5, 1.5],
-  ['divano', 4.0, 1.9], ['omino', 0.7, 0.7], ['libri', 3.6, 2.6], ['alieno', 2.6, 1.6], ['pizza', 3.0, 0.9, 0, 0.2],
+  ['quaderno', 2.2, 2.8], ['macbook', 3.2, 2.6, 0, -0.1], ['ipad', 2.4, 1.3, 0, -0.2], ['visore', 2.8, 1.8], ['vinile', 1.5, 1.5],
+  ['divano', 4.0, 1.9], ['omino', 0.7, 0.7], ['alieno', 2.6, 1.6], ['pizza', 3.0, 0.9, 0, 0.2],
 ];
 for (const [name, w, d, dx = 0, dz = 0] of CONTACT) {
   const o = scene.getObjectByName(name);
@@ -93,6 +95,17 @@ for (const [name, w, d, dx = 0, dz = 0] of CONTACT) {
   o.userData.blob = blob;
   scene.add(blob);
 }
+
+// 2/12: oggetti messi da parte, non cancellati: ci ragioniamo piano piano. Per riaverne uno basta toglierlo da questa lista.
+const HIDDEN: string[] = ['cavo-visore', 'vinile', 'tazza', 'sottomano', 'foglio', 'penna', 'lampada', 'pianta', 'pizza']; // nascosti, non cancellati: si possono riportare togliendoli da qui
+for (const n of HIDDEN) {
+  const o = scene.getObjectByName(n);
+  if (!o) continue;
+  o.visible = false;
+  if (o.userData.blob) o.userData.blob.visible = false;
+}
+const isHidden = (o: THREE.Object3D | null) => { for (; o; o = o.parent) if (HIDDEN.includes(o.name)) return true; return false; };
+for (let i = parts.pickables.length - 1; i >= 0; i--) if (isHidden(parts.pickables[i])) parts.pickables.splice(i, 1);
 
 const camera = new THREE.PerspectiveCamera(30, 1, 0.1, 150);
 const post = createPost(renderer, scene, camera);
@@ -226,15 +239,20 @@ function tick(dt: number) {
   busy = updateLenses(dt) || busy;
   busy = updateHover(dt) || busy;
   busy = entrance.update(dt) || busy;
+  busy = parts.mood.idle(dt) || busy;
   busy = !!game?.update(dt) || busy;
   return busy;
 }
+
+// ogni tanto un piccolo gesto (pianta, alieno, vinile, teste, lampada): la scena è viva, ma a riposo la GPU riposa
+if (!reduceMotion) setInterval(() => { if (document.visibilityState === 'visible' && (mode === 'hub' || mode === 'zone')) { parts.mood.pulse(); wake(3000); } }, 7000);
 
 /* ---------- Navigazione tra le zone ---------- */
 
 function goZone(id: ZoneId) {
   if (mode === 'game' || mode === 'xr') return;
   const z = zones[id];
+  if (id !== 'tech') padStop();
   zone = z;
   mode = id === 'hub' ? 'hub' : 'zone';
   setMenu(false);
@@ -285,7 +303,7 @@ function flash(id: LightId, hold = 1400) {
 const raycaster = new THREE.Raycaster();
 const pointer = new THREE.Vector2();
 const lift = new Map<THREE.Object3D, { base: number; v: number }>();
-const LIFTABLE = ['beerpong', 'lavagna', 'quaderno', 'pizza', 'vinile', 'visore', 'persona-1', 'persona-2', 'persona-3'];
+const LIFTABLE = ['beerpong', 'lavagna', 'pizza', 'vinile', 'visore', 'persona-1', 'persona-2', 'persona-3'];
 
 function pick(e: { clientX: number; clientY: number }) {
   pointer.set((e.clientX / innerWidth) * 2 - 1, -(e.clientY / innerHeight) * 2 + 1);
@@ -324,7 +342,7 @@ function updateHover(dt: number) {
   return busy;
 }
 
-// trascinamento orizzontale in verticale (telefono): si scorre lungo lo scaffale
+// trascinamento orizzontale in verticale (telefono): si scorre lungo la scrivania
 let drag: { x: number; start: number; moved: boolean } | null = null;
 canvas.addEventListener('pointerdown', (e) => {
   if ((mode !== 'hub' && mode !== 'zone') || !portrait() || !zone.panPortrait) return;
@@ -362,8 +380,15 @@ canvas.addEventListener('click', (e) => {
   if (mode !== 'hub' && mode !== 'zone') return;
   if (drag?.moved) return;
   const id = pick(e);
+  // lo schermo dell'iPad è un lettore musicale: il tocco va ai suoi comandi (solo da vicino, nella zona Tech)
+  if (id === 'ipad' && mode === 'zone' && zone.id === 'tech') {
+    const h = raycaster.intersectObjects(parts.pickables, false)[0];
+    if (h?.uv && h.object.userData.screen === 'ipad' && padTouch(h.uv.x, h.uv.y)) { wake(800); return; }
+  }
   if (id) activate(id);
 });
+onPadChange(() => wake(800));
+document.addEventListener('visibilitychange', () => { if (document.hidden) padStop(); });
 
 /* ---------- Etichette HTML agganciate agli oggetti 3D ---------- */
 
@@ -381,8 +406,8 @@ function makeLabel(id: string, text: string, cls = '') {
 }
 
 const labelEls = [
-  ...Object.values(zones).filter((z) => z.hubLabel).map((z) => makeLabel(`zone:${z.id}`, z.title, 'is-zone')),
-  ...Object.entries(LABELS).map(([id, text]) => makeLabel(id, text, id.startsWith('light') ? `tone-${id.slice(6)}` : '')),
+  ...Object.values(zones).filter((z) => z.hubLabel && !(z.id === 'team' && HIDDEN.includes('divano'))).map((z) => makeLabel(`zone:${z.id}`, z.title, 'is-zone')),
+  ...Object.entries(LABELS).filter(([id]) => !HIDDEN.includes(id) && !(HIDDEN.includes('divano') && (id.startsWith('persona-') || id === 'libri'))).map(([id, text]) => makeLabel(id, text, id.startsWith('light') ? `tone-${id.slice(6)}` : '')),
 ];
 
 const v3 = new THREE.Vector3();
@@ -410,7 +435,7 @@ function placeLabels() {
 /* ---------- Collezionabili ---------- */
 
 const found = new Set<string>();
-try { for (const id of JSON.parse(localStorage.getItem('dexin3d-eggs') ?? '[]')) found.add(id); } catch { /* storage non disponibile */ }
+try { for (const id of JSON.parse(localStorage.getItem('dexin3d-eggs') ?? '[]')) if (collectibles.some((c) => c.id === id)) found.add(id); } catch { /* storage non disponibile */ }
 
 function updateEggs() {
   $('eggs-count').textContent = `${found.size}/${collectibles.length}`;
@@ -426,7 +451,7 @@ function collect(id: string) {
   const c = collectibles.find((c) => c.id === id)!;
   if (found.size === collectibles.length) {
     setTimeout(() => openSheet(`<p class="tag">Collezione completa</p><h2>Hai trovato tutto.</h2>
-      <p>Chi esplora così merita un caffè (macchiato, ovviamente). Scrivici citando il codice <strong>SCAFFALE6</strong> e la prima call è offerta.</p>
+      <p>Chi esplora così merita un caffè (macchiato, ovviamente). Scrivici citando il codice <strong>SCRIVANIA6</strong> e la prima call è offerta.</p>
       <div class="row"><button class="cta" data-act="contact">Scrivici</button></div>`), 800);
   } else {
     toast(`✦ Trovato: ${c.name} · ${found.size}/${collectibles.length}`);
@@ -434,7 +459,7 @@ function collect(id: string) {
 }
 
 const CLUE: Record<string, string> = {
-  alieno: 'Un ospite verde in fondo', omino: 'Un omino rosso in piedi', mano: 'Una mano verde con carattere',
+  alieno: 'Un ospite verde in fondo', omino: 'Un omino rosso in piedi', contatto: 'Lo schermo del MacBook',
   'luce-verde': 'La luce verde del semaforo', beerpong: 'Sei bicchieri, dieci palline', quiz: 'Cinque domande sui libri',
 };
 
@@ -467,12 +492,6 @@ function squash(obj: THREE.Object3D) {
     return t < 2 || (obj.scale.set(1, 1, 1), (obj.rotation.z = 0), false);
   });
 }
-// il gesto "ma che vuoi": la mano va avanti e indietro dalla base
-function wave(obj: THREE.Object3D) {
-  const p = (obj.userData.pivot as THREE.Object3D | undefined) ?? obj;
-  const r0 = p.rotation.x;
-  animate((t) => { p.rotation.x = r0 + Math.sin(t * 13) * 0.22 * Math.exp(-t * 1.4); return t < 2.2 || ((p.rotation.x = r0), false); });
-}
 function spin(obj: THREE.Object3D) {
   animate((t, dt) => { obj.rotation.y += dt * 14 * Math.exp(-t * 0.9); return t < 4.5; });
 }
@@ -494,7 +513,7 @@ function pullBook(book: THREE.Object3D) {
 function activate(id: string) {
   cueOff();
   const target = objectZone[id];
-  // un oggetto di un'altra zona (o dallo scaffale intero) prima ti porta lì; gli easter egg reagiscono subito
+  // un oggetto di un'altra zona (o dalla scrivania intera) prima ti porta lì; gli easter egg reagiscono subito
   if (target && !instant.has(id) && (mode === 'hub' || target !== zone.id)) { goZone(target); return; }
 
   if (id === 'light-red') { flash('red'); toast('Ok, niente fretta. Il semaforo resta qui.'); }
@@ -503,9 +522,10 @@ function activate(id: string) {
   else if (id === 'pizza') { toast('Sto in call! Ripassa tra cinque minuti.'); wobble(rootOf('pizza')!); }
   else if (id === 'alieno') { squash(props.alien); collect('alieno'); }
   else if (id === 'omino') { hop(props.omino); collect('omino'); }
-  else if (id === 'mano') { wave(props.hand); collect('mano'); }
+  else if (id === 'macbook') { contact(); collect('contatto'); }
   else if (id === 'vinile') { spin(props.coaster); toast('♪ Hot Tracks, lato A'); }
   else if (id === 'visore') enterXR();
+  else if (id === 'lampada') { toast(parts.mood.toggle() ? 'Sera: lampada accesa.' : 'Giorno: lampada spenta.'); wake(); }
   else if (id === 'libri') {
     pullBook(props.books[4]);
     openSheet(`<p class="tag">${METODO.tag}</p><h2>${METODO.title}</h2><p>${METODO.body}</p>
@@ -524,8 +544,8 @@ function activate(id: string) {
 
 let game: BeerPong | undefined;
 
-// durante il gioco quaderno, mano, vinile, lavagna e semaforo si spostano per liberare la corsia e la vista
-const LANE = ['quaderno', 'mano', 'vinile', 'lavagna', 'semaforo'];
+// durante il gioco quaderno, MacBook, iPad, vinile, lavagna e semaforo si spostano per liberare la corsia e la vista
+const LANE = ['quaderno', 'macbook', 'ipad', 'visore', 'cavo-visore', 'vinile', 'lavagna', 'semaforo', 'pianta', 'tazza', 'foglio', 'penna', 'sottomano'].filter((n) => !HIDDEN.includes(n));
 function clearLane(clear: boolean) {
   for (const n of LANE) {
     const o = scene.getObjectByName(n)!;
@@ -543,6 +563,7 @@ function clearLane(clear: boolean) {
 }
 
 async function startGame() {
+  padStop();
   if (mode === 'game') return;
   mode = 'game'; // blocca i doppi clic mentre il gioco si carica
   let view;
@@ -591,6 +612,7 @@ function exitGame() {
 /* Modalità visore: la camera entra nel visore, attorno compare la "lente" */
 
 function enterXR() {
+  padStop();
   mode = 'xr';
   setHovered(null);
   backBtn.hidden = true;
@@ -639,7 +661,7 @@ function quiz(step = 0, score = 0) {
     const passed = score >= 4;
     if (passed) collect('quiz');
     openSheet(`<p class="tag">Quiz UX</p><h2>${score} su ${QUIZ.length}</h2>
-      <p>${passed ? 'Mente UX certificata. Il metodo lo conosci già: immagina cosa possiamo fare insieme.' : 'Niente male, ma i libri sullo scaffale aspettano. Riprova?'}</p>
+      <p>${passed ? 'Mente UX certificata. Il metodo lo conosci già: immagina cosa possiamo fare insieme.' : 'Niente male, ma i libri sulla scrivania aspettano. Riprova?'}</p>
       <div class="row">${passed ? '' : '<button class="cta" data-act="quiz">Riprova</button>'}<button class="pill dark" data-close>Chiudi</button></div>`);
     return;
   }
@@ -722,7 +744,7 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden) wake
 let guide = true;
 let guideTimer = 0;
 let cued: HTMLElement | undefined;
-const MAIN: Record<string, string> = { gioco: 'beerpong', processo: 'lavagna', tech: 'visore', team: 'libri', casestudy: 'poster-margarita' };
+const MAIN: Record<string, string> = { gioco: 'beerpong', processo: 'lavagna', tech: 'macbook', team: 'libri', casestudy: 'poster-margarita' };
 try { guide = !localStorage.getItem('dexin3d-guida'); } catch { /* storage non disponibile: una sola volta per visita */ }
 function seen() { try { localStorage.setItem('dexin3d-guida', '1'); } catch { /* ignora */ } }
 function cueOff() {
@@ -741,7 +763,7 @@ function cue(id: string) {
 
 /* ---------- Ingresso degli oggetti ---------- */
 
-const ARRIVALS = ['pizza', 'blu', 'pila', 'semaforo', 'lavagna', 'quaderno', 'mano', 'vinile', 'visore', 'divano', 'omino', 'libri', 'alieno'];
+const ARRIVALS = ['pizza', 'blu', 'pila', 'semaforo', 'lavagna', 'quaderno', 'macbook', 'ipad', 'vinile', 'visore', 'divano', 'omino', 'libri', 'alieno'].filter((n) => !HIDDEN.includes(n));
 const entrance = createIntro(
   [...ARRIVALS.map((n) => scene.getObjectByName(n)!), ...scene.getObjectByName('palline')!.children],
   {
@@ -768,15 +790,16 @@ resize();
 const startZone = (location.hash.slice(1) as ZoneId) in zones ? (location.hash.slice(1) as ZoneId) : 'hub';
 snapTo(poseFor(zones.hub)); // si apre già sull'inquadratura della foto: solo mobile, parete e poster
 renderer.compile(scene, camera);
-// loader di marca: almeno 1,8 s dall'apertura (subito con "riduci movimento"); al via i puntini si riempiono, il nero sale come un sipario e parte l'ingresso
+// loader di marca: almeno 1,8 s dall'apertura (subito con "riduci movimento"); poi nero e scritta escono verso sinistra
+// e, quando sono quasi fuori, parte l'ingresso degli oggetti (da sinistra: l'occhio è già lì)
 requestAnimationFrame(() => {
   const loader = $('loader');
   setTimeout(() => {
-    loader.classList.add('is-go');
-    setTimeout(() => {
+    draw(); // la scena (senza oggetti) è già pronta sotto al nero: il lavoro pesante è fatto prima che il nero si muova
+    requestAnimationFrame(() => {
       loader.classList.add('is-off');
-      wake(4000); // il tempo dell'ingresso degli oggetti
-    }, reduceMotion ? 0 : 450);
+      setTimeout(() => wake(4000), reduceMotion ? 0 : 600); // l'ingresso degli oggetti parte a nero quasi uscito, per non rubare fluidità allo scorrimento
+    });
   }, reduceMotion ? 0 : Math.max(0, 1800 - performance.now()));
 });
 

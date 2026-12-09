@@ -1,12 +1,13 @@
-// Lo scaffale Dexin in 3D stilizzato. Qui: struttura, luci e zona "Gioco & contatti";
+// La scrivania Dexin in 3D stilizzata. Qui: struttura, luci e zona "Gioco & contatti";
 // gli altri oggetti sono in props.ts.
 // Tutto è costruito con forme semplici e texture disegnate nel codice: nessun modello da scaricare.
-// Unità arbitrarie: il piano del mobile è a y = 0, la parete a z = -2.6, il fronte del mobile a z = +2.6.
+// Unità arbitrarie: il piano della scrivania è a y = 0, la parete a z = -2.6, il bordo davanti a z = +3.8.
 
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { buildProps, type Props } from './props';
+import { buildDeskExtras, type Mood } from './desk';
 
 export type LightId = 'red' | 'yellow' | 'green';
 
@@ -26,6 +27,8 @@ export interface SceneParts {
   aimDots: THREE.InstancedMesh;
   makeCup: (color: number, height: number) => THREE.Group;
   props: Props;
+  /** lampada: sera calda ↔ ufficio di giorno */
+  mood: Mood;
 }
 
 export const CUP = { top: 0.42, bottom: 0.31, height: 1.1 };
@@ -39,6 +42,10 @@ const FLOOR_Y = -0.22 - CAB_H;
 const DESK_FRONT = 3.8;
 const DESK_D = DESK_FRONT + 2.6;
 const DESK_Z = (DESK_FRONT - 2.6) / 2;
+/** bordi sinistro e destro della scrivania (x nel mondo): ≈2,7 m, i due bordi stanno nell'inquadratura */
+/** mensola a parete sopra la lampada: ci stanno i libri (centro x, quota y del piano, larghezza, profondità) */
+export const SHELF = { x: 7.7, y: 4.3, w: 3.2, d: 1.4 };
+export const DESK_X0 = -4.6, DESK_X1 = 13.4; // 18 unità ≈ 2 m (prima 25, troppo lunga: sembrava una banchina)
 
 /** quanto il bicchiere blu rovesciato (e le sue palline) è stato spostato verso il bordo della scrivania */
 const FWD = 1.1;
@@ -343,7 +350,8 @@ export function buildScene(): SceneParts {
   windowLight.target.position.set(8, 2.5, -1.8);
   scene.add(windowLight, windowLight.target);
   // la luce ambiente ora arriva soprattutto dalla mappa d'ambiente (main.ts); l'emisferica resta come riempimento
-  scene.add(new THREE.HemisphereLight(0xffffff, 0xd8d3cb, 0.25));
+  const hemi = new THREE.HemisphereLight(0xffffff, 0xd8d3cb, 0.25);
+  scene.add(hemi);
   // luce principale dall'alto, davanti a sinistra (come nella foto: le ombre cadono sulla parete a destra)
   const sun = new THREE.DirectionalLight(0xfffcf8, 2.3);
   sun.position.set(-8, 17, 4);
@@ -425,42 +433,92 @@ export function buildScene(): SceneParts {
   const desk = new THREE.Group();
   desk.name = 'scrivania';
   scene.add(desk);
-  const white = mat(PALETTE.cabinet, 0.4);
-  const top = shadowed(new THREE.Mesh(new RoundedBoxGeometry(30, 0.2, DESK_D, 3, 0.05), white), false);
-  top.position.set(4.5, -0.1, DESK_Z);
-  const apron = shadowed(new THREE.Mesh(new THREE.BoxGeometry(29.6, 0.45, 0.08), white), false);
-  apron.position.set(4.5, -0.43, DESK_FRONT - 0.12);
-  const panel = shadowed(new THREE.Mesh(new THREE.BoxGeometry(29.6, 2.6, 0.06), white), false);
-  panel.position.set(4.5, -1.5, -2.42);
+  let white: THREE.MeshStandardMaterial; // cassettiera in noce (assegnata dopo aver disegnato la venatura)
+  // piano in noce scuro opaco: venatura lunga e un bordo che si vede (per tornare al rovere chiaro: base '#d8c9ae', linee rgba(112,92,68), oak 0xcbbba0)
+  const grain = canvasTexture(512, 256, (c) => {
+    c.fillStyle = '#5a3d2b'; c.fillRect(0, 0, 512, 256);
+    for (let i = 0; i < 110; i++) {
+      const y0 = Math.random() * 256, amp = 1 + Math.random() * 4, k = 1 + Math.floor(Math.random() * 3), ph = Math.random() * 6.28;
+      c.strokeStyle = Math.random() < 0.75 ? `rgba(28,16,9,${0.10 + Math.random() * 0.16})` : `rgba(170,120,80,${0.06 + Math.random() * 0.10})`;
+      c.lineWidth = 0.6 + Math.random() * 1.8;
+      c.beginPath();
+      for (let x = 0; x <= 512; x += 8) { const y = y0 + amp * Math.sin(ph + (x / 512) * k * 2 * Math.PI); x ? c.lineTo(x, y) : c.moveTo(x, y); }
+      c.stroke();
+    }
+  }, 0);
+  grain.wrapS = grain.wrapT = THREE.RepeatWrapping;
+  grain.repeat.set(3, 1);
+  const topMat = new THREE.MeshStandardMaterial({ color: 0xffffff, map: grain, roughness: 0.5 });
+  // stesso noce del piano (stessa texture e stessa lucentezza) per fascia, pannello e cassettiera: prima erano tinte unite e stonavano
+  const walnut = (rx: number, ry: number) => {
+    const m = topMat.clone();
+    m.map = grain.clone();
+    m.map.repeat.set(rx, ry);
+    m.map.needsUpdate = true;
+    return m;
+  };
+  const oak = walnut(3, 0.2);
+  white = walnut(0.6, 1);
+  // la scrivania va da x = DESK_X0 a x = DESK_X1: i due bordi stanno dentro l'inquadratura, così si legge come una scrivania e non come un banco
+  const dw = DESK_X1 - DESK_X0, dc = (DESK_X0 + DESK_X1) / 2;
+  const top = shadowed(new THREE.Mesh(new RoundedBoxGeometry(dw, 0.28, DESK_D, 4, 0.1), topMat), false);
+  top.position.set(dc, -0.14, DESK_Z);
+  const apron = shadowed(new THREE.Mesh(new THREE.BoxGeometry(dw - 0.4, 0.4, 0.08), oak), false);
+  apron.position.set(dc, -0.46, DESK_FRONT - 0.12);
+  const panel = shadowed(new THREE.Mesh(new THREE.BoxGeometry(dw - 0.4, 2.6, 0.06), oak), false);
+  panel.position.set(dc, -1.55, -2.42);
   desk.add(top, apron, panel);
-  // gambe sottili in legno chiaro, un po' rastremate, a coppie (davanti e dietro)
-  const legH = -0.2 - FLOOR_Y;
-  const legGeo = new THREE.CylinderGeometry(0.27, 0.19, legH, 20);
-  const wood = mat(0xc9a878, 0.55);
-  for (const x of [-10.0, -0.5, 8.0]) {
-    for (const z of [DESK_FRONT - 0.4, -2.2]) {
+  // mensola a parete in noce, con due staffe nere
+  const shelf = shadowed(new THREE.Mesh(new RoundedBoxGeometry(SHELF.w, 0.14, SHELF.d, 3, 0.04), oak), false);
+  shelf.position.set(SHELF.x, SHELF.y, -2.6 + SHELF.d / 2);
+  desk.add(shelf);
+  for (const dx of [-1.1, 1.1]) {
+    const br = shadowed(new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.55, SHELF.d - 0.2), mat(0x2d2e31, 0.4, { metalness: 0.5 })), false);
+    br.position.set(SHELF.x + dx, SHELF.y - 0.35, -2.6 + (SHELF.d - 0.2) / 2 + 0.05);
+    desk.add(br);
+  }
+  // gambe: tubi sottili grigio chiaro, un po' rastremati, a coppie (davanti e dietro), con piastra sotto il piano, puntale e traversa
+  const legH = -0.28 - FLOOR_Y;
+  const legGeo = new THREE.CylinderGeometry(0.2, 0.15, legH, 20);
+  const wood = mat(0x2d2e31, 0.4, { metalness: 0.5 }); // gambe in acciaio grafite
+  const metal = mat(0x4a4b4e, 0.4, { metalness: 0.6 });
+  const plateGeo = new THREE.CylinderGeometry(0.46, 0.46, 0.07, 24);
+  const capGeo = new THREE.CylinderGeometry(0.16, 0.16, 0.09, 16);
+  for (const x of [DESK_X0 + 0.9]) { // solo le gambe a sinistra: a destra regge la cassettiera (via il paio centrale, 2/12)
+    for (const z of [DESK_FRONT - 0.7, -2.0]) {
       const leg = shadowed(new THREE.Mesh(legGeo, wood), false);
       leg.position.set(x, FLOOR_Y + legH / 2, z);
-      desk.add(leg);
+      const plate = shadowed(new THREE.Mesh(plateGeo, metal), false);
+      plate.position.set(x, -0.315, z);
+      const cap = shadowed(new THREE.Mesh(capGeo, metal), false);
+      cap.position.set(x, FLOOR_Y + 0.045, z);
+      desk.add(leg, plate, cap);
     }
+    const rail = shadowed(new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.14, DESK_FRONT - 0.7 + 2.0), wood), false);
+    rail.position.set(x, FLOOR_Y + 1.6, (DESK_FRONT - 0.7 - 2.0) / 2);
+    desk.add(rail);
   }
-  // cassettiera bianca a destra, a terra, con quattro cassetti e maniglie a barra
-  const ph = -0.24 - FLOOR_Y;
-  const ped = shadowed(new THREE.Mesh(new RoundedBoxGeometry(4.2, ph, 4.8, 3, 0.05), white), false);
-  ped.position.set(17.1, FLOOR_Y + ph / 2, 0);
+  // cassettiera bianca a destra, a terra, con quattro cassetti, maniglie a barra e una fuga d'ombra sotto il piano
+  const ph = -0.3 - FLOOR_Y;
+  const px = DESK_X1 - 2.1;
+  const ped = shadowed(new THREE.Mesh(new RoundedBoxGeometry(4.2, ph, 5.6, 3, 0.05), white), false);
+  ped.position.set(px, FLOOR_Y + ph / 2, 0.4); // fronte a z = 3,2: allineato alle gambe (prima 2,4, troppo indietro)
   desk.add(ped);
   const seam = mat(0x9a9c9f, 0.7);
   const handleMat = mat(0xe2e4e6, 0.25, { metalness: 0.6 });
+  const gap = new THREE.Mesh(new THREE.BoxGeometry(4.0, 0.05, 5.5), mat(0x2b2b2d, 0.8));
+  gap.position.set(px, -0.275, 0.4);
+  desk.add(gap);
   const dh = (ph - 0.3) / 4;
   for (let n = 0; n < 4; n++) {
-    const yc = -0.24 - 0.15 - dh * (n + 0.5);
+    const yc = -0.3 - 0.15 - dh * (n + 0.5);
     if (n > 0) {
       const sm = new THREE.Mesh(new THREE.BoxGeometry(3.9, 0.03, 0.02), seam);
-      sm.position.set(17.1, yc + dh / 2, 2.405);
+      sm.position.set(px, yc + dh / 2, 3.205);
       desk.add(sm);
     }
     const handle = shadowed(new THREE.Mesh(new RoundedBoxGeometry(1.1, 0.1, 0.1, 2, 0.04), handleMat));
-    handle.position.set(17.1, yc + dh * 0.25, 2.45);
+    handle.position.set(px, yc + dh * 0.25, 3.25);
     desk.add(handle);
   }
 
@@ -575,8 +633,8 @@ export function buildScene(): SceneParts {
     tape.rotation.z = sx * 0.5;
     note.add(tape);
   }
-  pizza.position.set(-4.9, 1.84, 0.2); // appoggiata alla parete, non dentro
-  pizza.scale.setScalar(1.15);
+  pizza.position.set(-3.8, 1.36, 0.9); // appoggiata alla parete, sul bordo sinistro della scrivania
+  pizza.scale.setScalar(0.85); // ~35 cm, come una scatola da pizza vera da 33-40
   pizza.rotation.set(-0.05, 0.95, 0, 'YXZ'); // quasi di fianco, appoggiata alla parete col lato destro (come in foto)
   pizza.name = 'pizza';
   pickable(pizza, 'pizza');
@@ -632,7 +690,7 @@ export function buildScene(): SceneParts {
   }
   shadowed(tl);
   tl.position.set(-0.94, 0, -0.7); // staccato dalla parete: prima la penetrava di circa 0,4
-  tl.scale.setScalar(0.85);
+  tl.scale.setScalar(0.6);
   tl.rotation.y = 0.5; // girato di tre quarti: si vedono due facce, come in foto
   scene.add(tl);
   tl.name = 'semaforo';
@@ -642,7 +700,7 @@ export function buildScene(): SceneParts {
   const frame = new THREE.Mesh(new THREE.BoxGeometry(2.5, 3.3, 0.14), new THREE.MeshStandardMaterial({ map: woodTexture(), roughness: 0.75 }));
   const board = new THREE.Mesh(new THREE.PlaneGeometry(2.2, 3.0), new THREE.MeshPhysicalMaterial({ map: whiteboardTexture(), roughness: 0.3, clearcoat: 1, clearcoatRoughness: 0.08 }));
   board.position.z = 0.075;
-  // pennarello bianco col tappo nero, appoggiato sulla cornice in alto a destra
+  // pennarello bianco col tappo nero, poggiato sul ripiano
   const marker = new THREE.Group();
   const penBody = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, 0.7, 16), mat(0xf2f2f0, 0.35));
   const penCap = new THREE.Mesh(new THREE.CylinderGeometry(0.062, 0.062, 0.24, 16), mat(0x151515, 0.35));
@@ -652,12 +710,13 @@ export function buildScene(): SceneParts {
   penTip.rotation.x = Math.PI;
   marker.add(penBody, penCap, penTip);
   marker.rotation.z = -Math.PI / 2;
-  marker.position.set(0.55, 1.71, 0.02);
-  wb.add(frame, board, marker);
+  marker.position.set(0.55, -1.59, 0.12); // poggiato sul ripiano sotto la lavagna
+  const ledge = new THREE.Mesh(new THREE.BoxGeometry(2.3, 0.08, 0.3), new THREE.MeshStandardMaterial({ map: woodTexture(), roughness: 0.75 }));
+  ledge.position.set(0, -1.69, 0.12);
+  wb.add(frame, board, ledge, marker);
   shadowed(wb);
-  wb.position.set(1.66, 1.62 * 1.22, -1.4); // appoggiata alla parete, non dentro
+  wb.position.set(1.7, 4.0, -2.5); // appesa alla parete (il retro tocca il muro a z = -2.6)
   wb.scale.setScalar(1.22);
-  wb.rotation.set(-0.1, -0.08, 0);
   wb.name = 'lavagna';
   pickable(wb, 'lavagna');
   scene.add(wb);
@@ -668,11 +727,10 @@ export function buildScene(): SceneParts {
   const nbMats = [mat(0xeeeeee), mat(0xeeeeee), new THREE.MeshStandardMaterial({ map: notebookTexture(), roughness: 0.6 }), mat(PALETTE.navy), mat(0xeeeeee), mat(0xeeeeee)];
   const notebook = shadowed(new THREE.Mesh(new THREE.BoxGeometry(1.7, 0.16, 2.3), nbMats));
   notebook.rotation.y = -0.5; // un po' di traverso, lasciato lì sulla scrivania
-  notebook.position.set(1.91, 0.08, 1.0);
+  notebook.position.set(3.4, 0.08, 2.75); // davanti al MacBook, solo decorativo
+  notebook.scale.setScalar(0.8);
   notebook.name = 'quaderno';
-  pickable(notebook, 'quaderno');
   scene.add(notebook);
-  anchor(notebook, 'quaderno', 0, 0.22, 0);
 
   /* Elementi del gioco: bicchieri del triangolo, pallina, mirino */
   const gameCups: THREE.Group[] = [];
@@ -690,6 +748,8 @@ export function buildScene(): SceneParts {
   scene.add(aimDots);
 
   const props = buildProps({ scene, mat, shadowed, pickable, anchor });
+  const mood = buildDeskExtras({ scene, mat, shadowed, pickable, anchor }, { window: windowLight, hemi, sun, fill }, props);
+  mood.apply();
 
-  return { scene, sun, glow, pickables, anchors, lenses, stack, gameCups, ball, aimDots, makeCup, props };
+  return { scene, sun, glow, pickables, anchors, lenses, stack, gameCups, ball, aimDots, makeCup, props, mood };
 }

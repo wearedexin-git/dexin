@@ -12,7 +12,7 @@ import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 const GradeShader = {
   uniforms: {
     tDiffuse: { value: null },
-    vignette: { value: 0.1 },
+    vignette: { value: 0.3 },
     grain: { value: 0.0 },
     tint: { value: new THREE.Vector3(1.008, 1.0, 0.985) }, // bianco leggermente caldo, da ufficio
   },
