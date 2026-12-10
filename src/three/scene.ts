@@ -44,7 +44,7 @@ const DESK_D = DESK_FRONT + 2.6;
 const DESK_Z = (DESK_FRONT - 2.6) / 2;
 /** bordi sinistro e destro della scrivania (x nel mondo): ≈2,7 m, i due bordi stanno nell'inquadratura */
 /** mensola a parete: ci stanno i libri (centro x, quota y del piano, larghezza, profondità) */
-export const SHELF = { x: 7.7, y: 4.3, w: 3.2, d: 1.4 };
+export const SHELF = { x: 7.7, y: 3.75, w: 3.2, d: 1.9 }; // 10/12: più profonda (era 1,4) per contenere i libri senza farli entrare nel muro // 10/12: più bassa (era 4,3), i libri a misura vera toccavano il poster
 export const DESK_X0 = -4.6, DESK_X1 = 13.4; // 18 unità ≈ 2 m (prima 25, troppo lunga: sembrava una banchina)
 
 /** quanto il bicchiere blu rovesciato (e le sue palline) è stato spostato verso il bordo della scrivania */
@@ -637,7 +637,7 @@ export function buildScene(): SceneParts {
   const nbMats = [mat(0xeeeeee), mat(0xeeeeee), new THREE.MeshStandardMaterial({ map: notebookTexture(), roughness: 0.6 }), mat(PALETTE.navy), mat(0xeeeeee), mat(0xeeeeee)];
   const notebook = shadowed(new THREE.Mesh(new THREE.BoxGeometry(1.7, 0.16, 2.3), nbMats));
   notebook.rotation.y = -0.5; // un po' di traverso, lasciato lì sulla scrivania
-  notebook.position.set(3.4, 0.08, 2.75); // davanti al MacBook, solo decorativo
+  notebook.position.set(3.4, 0.08, 2.45); // davanti al MacBook, solo decorativo; 10/12: più in dentro (prima z 2,75 sporgeva dal bordo)
   notebook.scale.setScalar(0.8);
   notebook.name = 'quaderno';
   scene.add(notebook);

@@ -192,6 +192,8 @@ const BOOKS: [string, string, string, string][] = [
 
 // spessori dalla foto 4_end, nello stesso ordine di BOOKS (dal basso in alto)
 const BOOK_H = [0.34, 0.28, 0.32, 0.3, 0.24, 0.32, 0.33, 0.42, 0.5];
+// lunghezze delle coste dalla foto dei libri veri (10/12), nello stesso ordine
+const BOOK_W = [3.2, 3.3, 3.05, 3.0, 2.9, 2.8, 2.7, 2.9, 3.0];
 
 function spineTexture([title, , bg, fg]: [string, string, string, string]) {
   return canvasTexture(1024, 112, (c) => {
@@ -202,7 +204,7 @@ function spineTexture([title, , bg, fg]: [string, string, string, string]) {
     };
     // testo di ogni costa come nella foto: autore, titolo, editore
     if (title === 'CROMORAMA') { t('FALCINELLI', 40, 26, 220); t('CROMORAMA', 270, 40, 420, 'left', 500); t('EINAUDI', 990, 28, 200, 'right', 900); }
-    else if (title === 'PENSIERI LENTI E VELOCI') { t('OSCAR', 40, 20, 100, 'left', 600, '#ffe1a8'); t('DANIEL KAHNEMAN', 150, 30, 360, 'left', 800, '#ffffff'); t(title, 540, 30, 450, 'left', 700, '#3a0d12'); }
+    else if (title === 'PENSIERI LENTI E VELOCI') { t('OSCAR', 40, 20, 100, 'left', 600, '#ffe1a8'); t('DANIEL KAHNEMAN', 150, 30, 360, 'left', 800, '#2a0a0d'); t(title, 520, 30, 380, 'left', 600, '#2a0a0d'); c.fillStyle = '#2a0a0d'; c.beginPath(); c.ellipse(950, 58, 30, 9, 0, 0, Math.PI * 2); c.fill(); }
     else if (title === 'LA CAFFETTIERA DEL MASOCHISTA') { t('NORMAN', 40, 26, 170, 'left', 700, '#b3261e'); t(title, 260, 38, 640, 'left', 600, '#2b5fa8'); t('G', 980, 36, 40, 'right', 900, '#1a1a1a'); }
     else if (title === 'AGGUATO CREATIVO') { t('Matteo di Pascale', 40, 30, 330, 'left', 500, fg, 'Georgia, serif'); t(title, 440, 40, 540, 'left', 500); }
     else if (title === "DON'T MAKE ME THINK") {
@@ -210,24 +212,37 @@ function spineTexture([title, , bg, fg]: [string, string, string, string]) {
       t("DON'T MAKE ME ", 40, 56, 560, 'left', 900, '#ffffff'); t('THINK', 40 + w1, 56, 240, 'left', 900, '#1a1a1a');
       t('tecniche nuove', 990, 24, 200, 'right', 700, '#1a1a1a');
     }
-    else if (title.startsWith('UX DESIGNER')) { t('MANUALE DI SOPRAVVIVENZA PER', 520, 22, 560, 'center', 700, '#ffffff', SANS, 34); t('UX DESIGNER', 520, 44, 560, 'center', 900, '#ffffff', SANS, 78); t('M. di Pascale', 990, 24, 200, 'right', 500, '#ffffff'); }
-    else if (title.startsWith('Oltre')) { t('Oltre il', 40, 40, 140, 'left', 500, '#ffffff'); t('DESIGN THINKING', 190, 46, 520, 'left', 800, '#4aa3ff'); t('F. Brancale', 990, 26, 220, 'right', 500, '#ffffff'); }
+    else if (title.startsWith('UX DESIGNER')) { t('HOEPLI', 40, 32, 160, 'left', 900, '#ffffff'); t('MANUALE DI SOPRAVVIVENZA PER', 520, 22, 560, 'center', 700, '#ffffff', SANS, 34); t('UX DESIGNER', 520, 44, 560, 'center', 900, '#ffffff', SANS, 78); t('M. di Pascale', 990, 24, 200, 'right', 500, '#ffffff'); }
+    else if (title.startsWith('Oltre')) {
+      // fondo nero con le forme colorate della copertina
+      [['#2f7de1', 215, 0.5], ['#f2c230', 262, -0.5], ['#2f7de1', 880, -0.6]].forEach(([col, x, r]) => { c.save(); c.translate(x as number, 56); c.rotate(r as number); c.fillStyle = col as string; c.fillRect(-60, -10, 120, 20); c.restore(); });
+      t('HOEPLI', 40, 30, 140, 'left', 900, '#ffffff'); t('Oltre il', 300, 40, 140, 'left', 700, '#ffffff'); t('DESIGN THINKING', 450, 44, 420, 'left', 800, '#4aa3ff'); t('F. Brancale', 1000, 22, 100, 'right', 500, '#ffffff');
+    }
     else if (title === 'User eXperience Design') { t('HOEPLI', 40, 34, 200, 'left', 900); t(title, 300, 40, 640, 'left', 500); }
-    else if (title === 'Interaction Design') { t('HELEN SHARP · YVONNE ROGERS · JENNIFER PREECE', 40, 18, 340, 'left', 600); t(title, 420, 54, 460, 'left', 900); c.fillStyle = '#d8283a'; c.fillRect(900, 0, 124, 112); t('APOGEO', 962, 26, 110, 'center', 900, '#ffffff'); }
+    else if (title === 'Interaction Design') { t('HELEN SHARP · YVONNE ROGERS · JENNIFER PREECE', 40, 18, 340, 'left', 600); t(title, 420, 54, 460, 'left', 800, '#1f3b45'); c.fillStyle = '#d8283a'; c.fillRect(900, 0, 124, 112); t('APOGEO', 962, 26, 110, 'center', 900, '#ffffff'); }
     else t(title, 40, 46, 900);
   });
 }
 
-// copertina chiara del libro in cima: titolo grande su tre righe (disegno semplice, non la copertina vera)
+// copertina del libro in cima (Cromorama, come nella foto): fondo bianco, autore in alto, "CROMO RAMA" a lettere grandi
+// di colori diversi, sottotitolo ed editore in basso. Disegno semplice: niente immagini né marchi.
 function topCoverTexture() {
+  // la faccia di sopra ha il dorso verso chi guarda: la copertina si disegna in verticale (360x512) e si gira di 90°, così il titolo parte dal dorso come su un libro vero
   return canvasTexture(512, 360, (c) => {
-    c.fillStyle = '#f4f1e8'; c.fillRect(0, 0, 512, 360);
-    c.fillStyle = '#d9542b'; c.textAlign = 'center'; c.textBaseline = 'middle';
-    c.save(); c.translate(270, 215); c.rotate(-0.08);
-    c.font = `900 66px ${SANS}`;
-    ['CRO', 'MO', 'RAMA'].forEach((r, i) => c.fillText(r, 0, (i - 1) * 64));
-    c.restore();
-    c.fillStyle = '#1a1a1a'; c.textAlign = 'left'; c.font = `600 20px ${SANS}`; c.fillText('FALCINELLI', 30, 40);
+    c.fillStyle = '#f6f4ee'; c.fillRect(0, 0, 512, 360);
+    c.translate(0, 360); c.rotate(-Math.PI / 2);
+    c.textBaseline = 'middle';
+    c.fillStyle = '#1a1a1a'; c.textAlign = 'center'; c.font = `800 20px ${SANS}`; c.fillText('RICCARDO FALCINELLI', 180, 70);
+    const cols = ['#c8323a', '#d9542b', '#b8862e', '#7a9a3a', '#2f8a4a', '#c23a6a', '#7a3aa8', '#2f5fb8', '#3a7a4a'];
+    c.font = `900 70px ${SANS}`;
+    const row = (s: string, y: number, k0: number) => {
+      const w = c.measureText(s).width; let x = 180 - w / 2;
+      [...s].forEach((ch, i) => { c.fillStyle = cols[(k0 + i) % cols.length]; c.textAlign = 'left'; c.fillText(ch, x, y); x += c.measureText(ch).width; });
+    };
+    row('CROMO', 200, 0); row('RAMA', 272, 5);
+    c.fillStyle = '#333'; c.textAlign = 'center'; c.font = `400 17px Georgia, serif`;
+    c.fillText('Come il colore ha cambiato', 180, 338); c.fillText('il nostro sguardo', 180, 362);
+    c.fillStyle = '#1a1a1a'; c.textAlign = 'left'; c.font = `800 16px ${SANS}`; c.fillText('EINAUDI', 40, 468);
   });
 }
 
@@ -1194,13 +1209,13 @@ export function buildProps({ scene, mat, shadowed, pickable, anchor }: PropsCtx)
   const stackOfBooks = new THREE.Group();
   stackOfBooks.name = 'libri';
   stackOfBooks.position.set(SHELF.x, SHELF.y + 0.07, -2.6 + SHELF.d / 2); // sulla mensola a parete // abbastanza avanti da non entrare nel corpo dell'alieno (dietro, contro il muro)
-  stackOfBooks.scale.setScalar(0.4); // piccola, per stare sulla mensola
-  stackOfBooks.rotation.y = -0.35; // girata verso chi guarda: le coste restano orizzontali come nella foto 4_end
+  stackOfBooks.scale.setScalar(0.62); // 10/12: misure vere, coste di ~22 cm (prima 0,4: libri piccoli, titoli illeggibili)
+  stackOfBooks.rotation.y = -0.18; // 10/12: meno girata (era -0,35) così l angolo dietro non entra nel muro; // girata verso chi guarda: le coste restano orizzontali come nella foto 4_end
   scene.add(stackOfBooks);
   let y = 0;
   BOOKS.forEach((b, i) => {
     const h = BOOK_H[i];
-    const w = 3.0 - (i % 4) * 0.12;
+    const w = BOOK_W[i];
     const cover = mat(new THREE.Color(b[2]).getHex(), 0.7);
     const pages = mat(0xf3eee2, 0.9);
     const book = new THREE.Mesh(new THREE.BoxGeometry(w, h, 2.1), [

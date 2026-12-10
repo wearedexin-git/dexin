@@ -18,7 +18,7 @@ export interface Mood {
 export interface DeskLights { window: THREE.SpotLight; hemi: THREE.HemisphereLight; sun: THREE.DirectionalLight; fill: THREE.SpotLight }
 
 export function buildDeskExtras(ctx: PropsCtx, L: DeskLights, props: Props): Mood {
-  const { scene, mat, shadowed, pickable } = ctx;
+  const { scene, shadowed, pickable } = ctx;
   buildDevices(ctx);
   const add = <T extends THREE.Object3D>(o: T, id?: string) => { shadowed(o); if (id) pickable(o, id); scene.add(o); return o; };
 
@@ -42,39 +42,95 @@ export function buildDeskExtras(ctx: PropsCtx, L: DeskLights, props: Props): Moo
     add(n);
   }
 
-  /* Tazza di caffè, davanti al visore */
+  /* Tazza di caffè, davanti al visore: ceramica smaltata con spessore vero, bordo arrotondato, piede e caffè con un velo di crema */
   const mug = new THREE.Group();
-  const ceramic = mat(0xf1ede6, 0.3);
-  mug.add(new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.45, 0.8, 28, 1, true), ceramic));
-  const mugBase = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.45, 0.05, 28), ceramic);
-  mugBase.position.y = -0.4;
-  const coffee = new THREE.Mesh(new THREE.CircleGeometry(0.46, 28), mat(0x3b2418, 0.2));
+  const ceramic = new THREE.MeshPhysicalMaterial({ color: 0xf7f4ee, roughness: 0.28, clearcoat: 0.6, clearcoatRoughness: 0.15 });
+  const V2 = (x: number, y: number) => new THREE.Vector2(x, y);
+  // profilo dal centro del fondo: fuori in su, sopra il bordo, dentro in giù (circa 8 cm di diametro e 9 cm di altezza)
+  const mugProfile = [
+    V2(0, 0.012), V2(0.3, 0.012), V2(0.335, 0), V2(0.365, 0.004), V2(0.385, 0.03), V2(0.39, 0.08),
+    V2(0.41, 0.72), V2(0.418, 0.79), V2(0.412, 0.812), V2(0.395, 0.815), V2(0.383, 0.8),
+    V2(0.375, 0.72), V2(0.357, 0.14), V2(0.33, 0.1), V2(0, 0.095),
+  ];
+  const mugBody = new THREE.Mesh(new THREE.LatheGeometry(mugProfile, 48), ceramic);
+  // caffè un po' sotto il bordo: centro scuro, crema nocciola verso il bordo
+  const coffeeTex = canvasTexture(128, 128, (c) => {
+    const g = c.createRadialGradient(64, 64, 6, 64, 64, 64);
+    g.addColorStop(0, '#2a160c'); g.addColorStop(0.55, '#3d2212'); g.addColorStop(0.85, '#7a4a28'); g.addColorStop(1, '#a8703f');
+    c.fillStyle = g; c.fillRect(0, 0, 128, 128);
+  });
+  const coffee = new THREE.Mesh(new THREE.CircleGeometry(0.372, 40), new THREE.MeshStandardMaterial({ map: coffeeTex, roughness: 0.12 }));
   coffee.rotation.x = -Math.PI / 2;
-  coffee.position.y = 0.32;
-  const handle = new THREE.Mesh(new THREE.TorusGeometry(0.24, 0.07, 10, 20, Math.PI * 1.15), ceramic);
-  handle.position.set(0.5, 0, 0);
-  handle.rotation.z = -Math.PI * 0.58;
-  mug.add(mugBase, coffee, handle);
-  mug.position.set(7.75, 0.42, 2.2); // appoggiata sulla scrivania
+  coffee.position.y = 0.66;
+  // manico: tubo ovale che entra nella parete in alto e in basso
+  const handleCurve = new THREE.CatmullRomCurve3([
+    new THREE.Vector3(0.37, 0.64, 0), new THREE.Vector3(0.52, 0.66, 0), new THREE.Vector3(0.63, 0.55, 0),
+    new THREE.Vector3(0.63, 0.32, 0), new THREE.Vector3(0.52, 0.2, 0), new THREE.Vector3(0.37, 0.2, 0),
+  ]);
+  const handle = new THREE.Mesh(new THREE.TubeGeometry(handleCurve, 40, 0.045, 12), ceramic);
+  handle.scale.z = 1.35; // un po' piatto, come un manico vero
+  mug.add(mugBody, coffee, handle);
+  mug.position.set(7.75, 0.0, 2.2); // appoggiata sulla scrivania
   mug.rotation.y = -0.6;
   mug.name = 'tazza';
   add(mug);
 
-  /* Piantina in vaso, dietro la lavagna e il quaderno: foglie come ellissi allungate che si aprono */
+  /* Piantina in vaso, sul lato destro: vaso di terracotta con bordo e terriccio, foglie lunghe a punta (tipo sansevieria) piegate a V e incurvate, più scure alla base */
   const plant = new THREE.Group();
-  const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.62, 0.45, 0.8, 20), mat(0xc9714b, 0.7));
-  pot.position.y = 0.4;
+  const clayTex = canvasTexture(128, 128, (c) => {
+    c.fillStyle = '#b8653f'; c.fillRect(0, 0, 128, 128);
+    for (let i = 0; i < 900; i++) { const v = (Math.sin(i * 91.7) * 43758.5) % 1; c.fillStyle = `rgba(${v > 0 ? '240,190,150' : '90,40,20'},${0.08 + Math.abs(v) * 0.1})`; c.fillRect(((i * 37) % 128), ((i * 53) % 128), 2, 2); }
+  });
+  clayTex.wrapS = clayTex.wrapT = THREE.RepeatWrapping;
+  const clay = new THREE.MeshStandardMaterial({ map: clayTex, roughness: 0.9 });
+  const potProfile = [
+    V2(0, 0), V2(0.42, 0), V2(0.45, 0.03), V2(0.55, 0.62), V2(0.555, 0.64), V2(0.64, 0.65), V2(0.66, 0.68),
+    V2(0.66, 0.82), V2(0.64, 0.85), V2(0.59, 0.85), V2(0.57, 0.82), V2(0.53, 0.2), V2(0, 0.2),
+  ];
+  const pot = new THREE.Mesh(new THREE.LatheGeometry(potProfile, 36), clay);
   plant.add(pot);
-  const leafMat = mat(0x4f8c4b, 0.55);
-  for (let i = 0; i < 9; i++) {
-    const a = (i / 9) * Math.PI * 2 + (i % 2) * 0.3, tilt = 0.35 + (i % 3) * 0.22;
-    const leaf = new THREE.Mesh(new THREE.SphereGeometry(1, 10, 8), leafMat);
-    leaf.scale.set(0.16, 0.85 + (i % 3) * 0.2, 0.05);
+  const soilTex = canvasTexture(128, 128, (c) => {
+    c.fillStyle = '#2e2119'; c.fillRect(0, 0, 128, 128);
+    const rnd = (k: number) => { const v = Math.sin(k * 127.1) * 43758.5453; return v - Math.floor(v); };
+    for (let i = 0; i < 500; i++) { c.fillStyle = rnd(i + 0.5) > 0.35 ? 'rgba(20,12,8,0.5)' : 'rgba(110,85,60,0.45)'; c.beginPath(); c.arc(rnd(i + 0.1) * 128, rnd(i + 0.3) * 128, 0.6 + rnd(i + 0.7) * 2, 0, 7); c.fill(); }
+  });
+  const soil = new THREE.Mesh(new THREE.CircleGeometry(0.575, 32), new THREE.MeshStandardMaterial({ map: soilTex, roughness: 1 }));
+  soil.rotation.x = -Math.PI / 2;
+  soil.position.y = 0.76;
+  plant.add(soil);
+  // una foglia: striscia che si stringe in punta, piegata a V lungo la nervatura e incurvata all'indietro; colore più scuro alla base
+  const leafGeo = (len: number, wid: number, bend: number) => {
+    const segL = 22, pos: number[] = [], col: number[] = [], idx: number[] = [];
+    const base = new THREE.Color(0x3a6e34), tip = new THREE.Color(0x6fa84f), mid = new THREE.Color();
+    for (let j = 0; j <= segL; j++) {
+      const t = j / segL, sb = Math.min(1, t / 0.3), w = wid * (0.6 + 0.4 * sb * sb * (3 - 2 * sb)) * Math.pow(Math.min(1, (1 - t) * 2.6), 0.8);
+      const y = len * t, z = bend * t * t * len;
+      mid.copy(base).lerp(tip, Math.pow(t, 0.8));
+      for (const s of [-1, 0, 1]) {
+        pos.push(s * w, y, z + (s === 0 ? -wid * 0.18 * (1 - t) : 0));
+        const k = s === 0 ? 0.85 : 1; col.push(mid.r * k, mid.g * k, mid.b * k);
+      }
+    }
+    for (let j = 0; j < segL; j++) for (let s = 0; s < 2; s++) {
+      const a = j * 3 + s, b = a + 1, c = a + 3, d = a + 4;
+      idx.push(a, c, b, b, c, d);
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+    g.setIndex(idx); g.computeVertexNormals();
+    return g;
+  };
+  const leafMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.5, side: THREE.DoubleSide });
+  const LEAVES = 13;
+  for (let i = 0; i < LEAVES; i++) {
+    const r = (Math.sin(i * 12.9898) * 43758.5453) % 1, inner = i < 5;
+    const len = inner ? 1.6 + Math.abs(r) * 0.4 : 1.1 + Math.abs(r) * 0.45;
+    const leaf = new THREE.Mesh(leafGeo(len, 0.2 + Math.abs(r) * 0.06, inner ? 0.04 : 0.07 + Math.abs(r) * 0.05), leafMat);
     const piv = new THREE.Group();
-    leaf.position.y = leaf.scale.y;
     piv.add(leaf);
-    piv.position.y = 0.8;
-    piv.rotation.set(tilt, a, 0, 'YXZ');
+    piv.position.set(Math.cos(i * 2.4) * 0.12, 0.76, Math.sin(i * 2.4) * 0.12);
+    piv.rotation.set(inner ? 0.08 + Math.abs(r) * 0.12 : 0.3 + Math.abs(r) * 0.25, i * 2.4 + r, 0, 'YXZ');
     plant.add(piv);
   }
   plant.position.set(9.6, 0.0, -1.8); // lato destro, vicino all'alieno
