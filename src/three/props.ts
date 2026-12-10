@@ -1122,48 +1122,70 @@ export function buildProps({ scene, mat, shadowed, pickable, anchor }: PropsCtx)
   alessandra('persona-2', 0);
   marialessia('persona-3', 0.97);
 
-  /* Omino rosso stampato in 3D (easter egg) */
+  /* Omino rosso (easter egg): l'umarell stampato in 3D che guarda i cantieri (qui: la scrivania).
+     10/12: rifatto sulle foto della statuina vera. Corpo scolpito con un campo di distanze (volumi morbidi fusi)
+     e poi sfaccettato con un reticolo grosso e un po' irregolare, con i vertici riportati sulla superficie vera:
+     triangoli piatti e netti come un modello low poly stampato, rosso opaco. La testa ha facce più piccole e si innesta nel corpo senza giunture. In piedi, schiena un po' curva, mani strette dietro, testa china. Alto circa 1,66, guarda verso +z. */
   const omino = new THREE.Group();
-  const red = mat(0xf02a1e, 0.55, { flatShading: true });
-  red.emissive = new THREE.Color(0x3a0603); // un velo di rosso proprio: non diventa marrone nella luce serale
-  // omino stampato in 3D: corpo scolpito con un campo di distanze (capsule ed ellissoidi fusi) e sfaccettato
-  // con un reticolo grosso, come una stampa a bassa risoluzione. Alto circa 1,65, guarda verso +z.
+  const red = mat(0xf2382a, 0.42, { flatShading: true }); // plastica stampata: semi opaca, ogni faccia rimanda la luce in modo diverso
+  red.emissive = new THREE.Color(0x120100); // un velo di rosso proprio: non diventa marrone nella luce serale
   {
-    const caps: number[][] = [], ells: number[][] = [], hcaps: number[][] = [], hells: number[][] = []; // hcaps/hells: la testa, con una griglia più fine
+    const caps: number[][] = [], ells: number[][] = []; // il corpo; la testa ha un suo reticolo più fine, più sotto
     const cap = (a: number[], b: number[], r1: number, r2 = r1) => caps.push([...a, ...b, r1, r2]);
     const ell = (c: number[], r: number[]) => ells.push([...c, ...r]);
-    const hell = (c: number[], r: number[]) => hells.push([...c, ...r]);
-    // testa china in avanti: ruota i suoi pezzi attorno al collo
-    const bow = (c: number[], a = 0.16, yw = 0.28): number[] => {
-      const dy = c[1] - 1.47, dz = c[2] - 0.04, z1 = dz * Math.cos(a) + dy * Math.sin(a); // testa china in avanti...
-      return [c[0] * Math.cos(yw) + z1 * Math.sin(yw), 1.47 + dy * Math.cos(a) - dz * Math.sin(a), 0.04 - c[0] * Math.sin(yw) + z1 * Math.cos(yw)]; // ...e girata di lato, come nella statuina
+    // testa china in avanti e appena girata: ruota i suoi pezzi attorno al collo
+    const bow = (c: number[], a = 0.22, yw = 0.12): number[] => {
+      const dy = c[1] - 1.45, dz = c[2] - 0.03, z1 = dz * Math.cos(a) + dy * Math.sin(a);
+      return [c[0] * Math.cos(yw) + z1 * Math.sin(yw), 1.45 + dy * Math.cos(a) - dz * Math.sin(a), 0.03 - c[0] * Math.sin(yw) + z1 * Math.cos(yw)];
     };
     for (const sd of [-1, 1]) {
-      cap([sd * 0.1, 0.86, 0], [sd * 0.1, 0.48, 0.02], 0.092, 0.085); // coscia
-      cap([sd * 0.1, 0.48, 0.02], [sd * 0.105, 0.1, 0], 0.085, 0.07); // stinco, pantalone dritto
-      cap([sd * 0.105, 0.05, 0.0], [sd * 0.15, 0.05, 0.17], 0.064, 0.054); // scarpa larga, punta in fuori
-      cap([sd * 0.05, 1.4, 0.0], [sd * 0.17, 1.33, -0.01], 0.055, 0.065); // spalla spiovente dal collo al braccio
-      cap([sd * 0.185, 1.32, -0.01], [sd * 0.25, 1.07, -0.08], 0.052, 0.042); // braccio
-      cap([sd * 0.25, 1.07, -0.08], [sd * 0.05, 0.9, -0.2], 0.04, 0.032); // avambraccio, verso il centro della schiena
-      cap([sd * 0.035, 0.89, -0.215], [sd * 0.025, 0.89, -0.215], 0.038); // mani strette dietro
+      cap([sd * 0.105, 0.86, 0], [sd * 0.12, 0.46, 0.02], 0.09, 0.08); // coscia, pantalone largo
+      cap([sd * 0.12, 0.46, 0.02], [sd * 0.135, 0.1, 0], 0.08, 0.072); // stinco, pantalone dritto
+      cap([sd * 0.135, 0.045, -0.03], [sd * 0.17, 0.045, 0.15], 0.056, 0.048); // scarpa, punta un po' in fuori
+      cap([sd * 0.06, 1.37, -0.02], [sd * 0.165, 1.31, -0.03], 0.066, 0.062); // spalla tonda
+      cap([sd * 0.175, 1.3, -0.03], [sd * 0.2, 1.05, -0.1], 0.058, 0.05); // braccio vicino al corpo
+      cap([sd * 0.2, 1.05, -0.1], [sd * 0.06, 0.92, -0.2], 0.048, 0.044); // avambraccio verso il centro della schiena
     }
-    ell([0, 1.14, -0.01], [0.165, 0.26, 0.115]); // busto
-    ell([0, 0.96, -0.02], [0.175, 0.14, 0.115]); // falde della giacca, orlo piatto
-    ell([0, 0.88, -0.01], [0.14, 0.09, 0.11]); // bacino
-    cap([0, 1.36, -0.01], [0, 1.47, 0.06], 0.048); // collo, inclinato in avanti
-    ell([0, 1.3, -0.06], [0.13, 0.1, 0.09]); // schiena un po' curva
-    hell(bow([0, 1.55, 0.09]), [0.07, 0.115, 0.095]); // testa, china e avanti
-    hell(bow([0, 1.485, 0.12]), [0.042, 0.05, 0.055]); // mento
-    hell(bow([0, 1.575, 0.14]), [0.062, 0.018, 0.04]); // arcata sopracciglia
-    hell(bow([0, 1.61, 0.07]), [0.075, 0.04, 0.09]); // calotta dei capelli
-    for (const sd of [-1, 1]) { hell(bow([sd * 0.074, 1.54, 0.08]), [0.014, 0.034, 0.022]); hell(bow([sd * 0.045, 1.51, 0.135]), [0.026, 0.026, 0.026]); } // orecchie e zigomi
-    hcaps.push([...bow([0, 1.55, 0.17]), ...bow([0, 1.515, 0.208]), 0.022, 0.026]); // naso
-    omino.add(new THREE.Mesh(sculpt(caps, ells, { h: 0.03, x0: -0.4, y0: -0.02, z0: -0.32, nx: 27, ny: 60, nz: 22, k: 0.035, jitter: 0.006 }), red));
-    omino.add(new THREE.Mesh(sculpt(hcaps, hells, { h: 0.018, x0: -0.2, y0: 1.38, z0: -0.14, nx: 22, ny: 24, nz: 24, k: 0.015, jitter: 0.003 }), red)); // testa: sfaccettature più fini, si leggono naso e mento
+    ell([0, 0.91, -0.215], [0.1, 0.06, 0.055]); // mani strette dietro
+    ell([0, 1.12, -0.01], [0.16, 0.3, 0.13]); // busto nella giacca larga
+    ell([0, 1.0, 0.035], [0.15, 0.14, 0.115]); // pancia
+    ell([0, 0.9, -0.01], [0.165, 0.11, 0.12]); // bacino e orlo della giacca
+    ell([0, 1.29, -0.06], [0.15, 0.12, 0.115]); // schiena curva
+    cap([0, 1.36, -0.02], [0, 1.47, 0.03], 0.055, 0.05); // collo, in avanti
+    // l'abito: giubbotto con colletto, apertura davanti, tasche e orlo sopra i pantaloni; maniche con il polsino; pantaloni con l'orlo che cade sulla scarpa
+    for (const sd of [-1, 1]) {
+      ell([sd * 0.075, 1.4, -0.015], [0.05, 0.04, 0.075]); // colletto, ai lati del collo
+      cap([sd * 0.035, 1.37, 0.105], [sd * 0.055, 0.92, 0.135], 0.022, 0.02); // bordo dell'apertura davanti
+      ell([sd * 0.115, 0.96, 0.095], [0.055, 0.028, 0.035]); // tasca
+      ell([sd * 0.1, 0.935, -0.185], [0.045, 0.045, 0.045]); // polsino
+      ell([sd * 0.205, 1.07, -0.1], [0.052, 0.04, 0.05]); // piega del gomito
+      ell([sd * 0.135, 0.14, 0.015], [0.082, 0.035, 0.088]); // orlo dei pantaloni che cade sulla scarpa
+      cap([sd * 0.12, 0.7, 0.085], [sd * 0.13, 0.2, 0.08], 0.018, 0.016); // piega del pantalone davanti
+    }
+    ell([0, 1.42, -0.075], [0.09, 0.035, 0.04]); // colletto dietro
+    ell([0, 0.86, -0.01], [0.18, 0.045, 0.14]); // orlo del giubbotto, più largo dei pantaloni
+    omino.add(new THREE.Mesh(sculpt(caps, ells, { h: 0.045, x0: -0.405, y0: -0.07, z0: -0.36, nx: 18, ny: 41, nz: 16, k: 0.035, jitter: 0.016, smooth: true }), red)); // facce un po' più piccole: si leggono le pieghe dell'abito
+    // testa con facce più piccole, perché si leggano naso, mento e orecchie. Il suo reticolo comincia dentro le spalle:
+    // il collo della testa entra nel corpo, quindi da fuori non c'è nessuna giuntura.
+    const hc: number[][] = [], he: number[][] = [];
+    const hcap = (a: number[], b: number[], r1: number, r2 = r1) => hc.push([...a, ...b, r1, r2]);
+    const hell = (c: number[], r: number[]) => he.push([...c, ...r]);
+    hcap([0, 1.3, -0.03], [0, 1.47, 0.03], 0.058, 0.05); // collo (parte dentro il busto)
+    hell(bow([0, 1.555, 0.045]), [0.082, 0.1, 0.096]); // cranio
+    hell(bow([0, 1.505, 0.075]), [0.07, 0.06, 0.075]); // guance e mascella
+    hell(bow([0, 1.465, 0.1]), [0.04, 0.035, 0.04]); // mento
+    hell(bow([0, 1.578, 0.112]), [0.072, 0.018, 0.035]); // arcata delle sopracciglia
+    for (const sd of [-1, 1]) {
+      hell(bow([sd * 0.042, 1.545, 0.118]), [0.025, 0.018, 0.02]); // zigomi
+      hell(bow([sd * 0.085, 1.545, 0.035]), [0.014, 0.034, 0.022]); // orecchie
+    }
+    hcap(bow([0, 1.565, 0.13]), bow([0, 1.522, 0.165]), 0.016, 0.022); // naso
+    hell(bow([0, 1.6, 0.02]), [0.08, 0.06, 0.085]); // calotta (calvo)
+    omino.add(new THREE.Mesh(sculpt(hc, he, { h: 0.024, x0: -0.144, y0: 1.29, z0: -0.12, nx: 12, ny: 19, nz: 15, k: 0.02, jitter: 0.007, smooth: true }), red));
   }
   omino.rotation.y = -0.45; // guarda verso sinistra e verso la camera
-  omino.position.set(12.1, 0, 2.2); // dietro il bordo del divano, davanti ai libri: staccato da entrambi come nella foto
-  omino.scale.setScalar(0.75); // ~14 cm, come la statuina vera
+  omino.position.set(12.4, 0, 2.0); // a destra del divano, staccato da lui
+  omino.scale.setScalar(1.05); // ~19 cm: la statuina vera è 14 cm, un po' più grande perché si legga dalla vista d'insieme
   omino.name = 'omino';
   add(omino, 'omino');
 
