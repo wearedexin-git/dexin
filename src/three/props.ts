@@ -1221,8 +1221,8 @@ export function buildProps({ scene, mat, shadowed, pickable, anchor }: PropsCtx)
   /* Alieno gonfiabile dietro ai libri (easter egg) */
   const alien = new THREE.Group();
   // vinile gonfiabile: verde lucido con il riflesso "bagnato" della plastica
-  const GREEN = 0x93e458, GREEN_CSS = "#93e458"; // verde lime del gonfiabile vero
-  const vinyl = new THREE.MeshPhysicalMaterial({ color: GREEN, roughness: 0.18, clearcoat: 1, clearcoatRoughness: 0.1, sheen: 0.5, sheenColor: new THREE.Color(0xc4ffd0) });
+  const GREEN = 0x5fe04a, GREEN_CSS = "#5fe04a"; // 10/12: verde acceso del gonfiabile vero (prima 0x93e458, nella luce della scena risultava oliva)
+  const vinyl = new THREE.MeshPhysicalMaterial({ color: GREEN, roughness: 0.18, clearcoat: 1, clearcoatRoughness: 0.1, sheen: 0.5, sheenColor: new THREE.Color(0xc4ffd0), emissive: 0x0c3208 }); // un velo di verde proprio: resta acceso anche nella luce calda
   // come nel gonfiabile vero (foto di riferimento): testa piatta a cuore con il bordo a festoni e il nodo in cima,
   // faccia stampata (occhi neri piatti, segni, trattino), collo corto, busto stretto, braccia e gambe grosse
   // corpo in un solo pezzo, scolpito: busto, collo, braccia, gambe e piedi fusi in un'unica superficie liscia
@@ -1230,23 +1230,23 @@ export function buildProps({ scene, mat, shadowed, pickable, anchor }: PropsCtx)
   const bcap = (a: number[], b: number[], r1: number, r2 = r1) => bc.push([...a, ...b, r1, r2]);
   // gonfiabile vero: tutto tubi lisci e dritti, senza muscoli. Busto a blocco, braccia e gambe di spessore quasi costante.
   // busto tondo e liscio (due ellissoidi fusi: petto e bacino), senza solchi né "addominali"
-  be.push([0, 4.8, 0, 0.9, 1.05, 0.52]);
-  be.push([0, 3.75, 0, 0.82, 0.85, 0.5]);
+  be.push([0, 4.85, 0, 0.78, 1.1, 0.5]); // 10/12: busto più stretto e lungo, come nella foto
+  be.push([0, 3.8, 0, 0.72, 0.9, 0.48]);
   bcap([0, 5.8, 0], [0, 6.1, 0], 0.22);      // collo corto
   for (const s of [-1, 1]) {
     // gamba: un solo tubo dritto che si apre a V dall'inguine e finisce in un piede a punta, girato appena in fuori
-    bcap([s * 0.42, 3.6, 0], [s * 1.3, 0.5, 0.03], 0.44, 0.33);
-    bcap([s * 1.3, 0.5, 0.03], [s * 1.55, 0.15, 0.55], 0.33, 0.12);
+    bcap([s * 0.38, 3.6, 0], [s * 1.2, 0.5, 0.03], 0.4, 0.27); // più sottile, si affina verso il piede
+    bcap([s * 1.2, 0.5, 0.03], [s * 1.42, 0.12, 0.5], 0.27, 0.09);
   }
   alien.add(new THREE.Mesh(sculpt(bc, be, { h: 0.07, x0: -2.3, y0: -0.05, z0: -0.84, nx: 66, ny: 89, nz: 24, k: 0.12, jitter: 0, smooth: true }), vinyl));
   // braccio e mano: UN solo pezzo liscio per lato, separato dal busto e dalle cosce (la mano sta davanti alla coscia).
   // Il tubo segue una curva continua (nessun gomito, spessore costante come le gambe) e finisce nel guanto a ventaglio.
-  const armPath = new THREE.CatmullRomCurve3([[0.8, 5.3, 0], [1.3, 5.1, 0], [1.6, 4.5, 0.01], [1.64, 3.85, 0.06], [1.5, 3.2, 0.3], [1.45, 2.98, 0.5]].map(([x, y, z]) => new THREE.Vector3(x, y, z)));
+  const armPath = new THREE.CatmullRomCurve3([[0.7, 5.35, 0], [1.12, 5.2, 0], [1.36, 4.6, 0.01], [1.42, 3.9, 0.06], [1.32, 3.2, 0.3], [1.27, 2.98, 0.5]].map(([x, y, z]) => new THREE.Vector3(x, y, z)));
   const ac: number[][] = [], ae: number[][] = []; // niente palmo a sfera: il braccio passa dritto nel guanto, senza nodo al polso
   const ap = armPath.getPoints(36);
   const rAt = (i: number) => 0.3 - 0.1 * Math.max(0, (i - (ap.length - 9)) / 8); // il tubo si affina negli ultimi segmenti: nessun nodo tondo al polso
   for (let i = 0; i < ap.length - 1; i++) ac.push([ap[i].x, ap[i].y, ap[i].z, ap[i + 1].x, ap[i + 1].y, ap[i + 1].z, rAt(i), rAt(i + 1)]);
-  [-0.39, -0.13, 0.13, 0.39].forEach((fx, i) => ac.push([1.45 + fx * 0.3, 2.92, 0.5, 1.45 + fx * 1.15 - 0.08, i === 1 || i === 2 ? 1.95 : 2.08, 0.51, 0.15, 0.15])); // ventaglio: dita vicine
+  [-0.39, -0.13, 0.13, 0.39].forEach((fx, i) => ac.push([1.27 + fx * 0.3, 2.92, 0.5, 1.27 + fx * 1.15 - 0.08, i === 1 || i === 2 ? 1.95 : 2.08, 0.51, 0.15, 0.15])); // ventaglio: dita vicine
   const armGeo = sculpt(ac, ae, { h: 0.06, x0: 0.45, y0: 1.4, z0: -0.4, nx: 28, ny: 76, nz: 26, k: 0.05, jitter: 0, smooth: true });
   for (const s of [-1, 1]) {
     const arm = new THREE.Mesh(armGeo, vinyl);
@@ -1278,7 +1278,7 @@ export function buildProps({ scene, mat, shadowed, pickable, anchor }: PropsCtx)
     c.lineWidth = 3; // rughe sottili sopra gli occhi
     for (const s of [-1, 1]) for (let k = 0; k < 2; k++) { c.beginPath(); c.moveTo(X0 + s * (60 + k * 24), Y(0.66 + k * 0.012)); c.lineTo(X0 + s * (96 + k * 30), Y(0.675 + k * 0.012)); c.stroke(); }
   }, 0);
-  const headMat = new THREE.MeshPhysicalMaterial({ color: 0xffffff, map: headTex, roughness: 0.18, clearcoat: 1, clearcoatRoughness: 0.1, sheen: 0.5, sheenColor: new THREE.Color(0xc4ffd0) });
+  const headMat = new THREE.MeshPhysicalMaterial({ color: 0xffffff, map: headTex, roughness: 0.18, clearcoat: 1, clearcoatRoughness: 0.1, sheen: 0.5, sheenColor: new THREE.Color(0xc4ffd0), emissive: 0xffffff, emissiveMap: headTex, emissiveIntensity: 0.1 });
   const headGeo = new THREE.LatheGeometry(profile, 64, -Math.PI, Math.PI * 2);
   const head = new THREE.Group();
   head.position.y = 5.95; // il mento tocca il collo; la cima arriva a 8,75
@@ -1287,6 +1287,33 @@ export function buildProps({ scene, mat, shadowed, pickable, anchor }: PropsCtx)
   nub.position.set(0, HEAD_H + 0.04, 0);
   head.add(nub);
   alien.add(head);
+  // saldature della plastica, come nel gonfiabile vero: linee sottili e un po' più scure, stampate sul davanti.
+  // Una corre in orizzontale sui fianchi, da lì due scendono lungo il davanti delle gambe fino al piede; una breve sotto il collo.
+  {
+    const seamMat = new THREE.MeshPhysicalMaterial({ color: 0x3fae30, roughness: 0.35, clearcoat: 1, clearcoatRoughness: 0.2 });
+    const seam = (pts: number[][]) => {
+      const curve = new THREE.CatmullRomCurve3(pts.map(([x, y, z]) => new THREE.Vector3(x, y, z)));
+      alien.add(new THREE.Mesh(new THREE.TubeGeometry(curve, pts.length * 4, 0.013, 4, false), seamMat));
+    };
+    // punto sul davanti di un ellissoide (centro c, raggi r), appena fuori dalla superficie
+    const onEll = (x: number, y: number, c: number[], r: number[]) => [x, y, c[2] + r[2] * Math.sqrt(Math.max(0, 1 - ((x - c[0]) / r[0]) ** 2 - ((y - c[1]) / r[1]) ** 2)) + 0.012];
+    const hips = { c: [0, 3.8, 0], r: [0.72, 0.9, 0.48] };
+    const waist: number[][] = [];
+    for (let x = -0.62; x <= 0.621; x += 0.124) waist.push(onEll(x, 3.72 - 0.08 * (x / 0.62) ** 2, hips.c, hips.r));
+    seam(waist);
+    for (const s of [-1, 1]) {
+      // lungo il davanti della gamba, un po' verso l'interno: segue il tubo (asse da A a B, raggio da rA a rB)
+      const A = [s * 0.38, 3.6, 0], B = [s * 1.2, 0.5, 0.03], rA = 0.4, rB = 0.27, off = -0.12 * s;
+      const leg: number[][] = [onEll(s * 0.24, 3.66, hips.c, hips.r)];
+      for (let i = 1; i <= 10; i++) {
+        const u = i / 10, r = rA + (rB - rA) * u, x = A[0] + (B[0] - A[0]) * u + off, y = A[1] + (B[1] - A[1]) * u;
+        leg.push([x, y, A[2] + (B[2] - A[2]) * u + Math.sqrt(Math.max(0, r * r - off * off)) + 0.012]);
+      }
+      seam(leg);
+    }
+    const chest = { c: [0, 4.85, 0], r: [0.78, 1.1, 0.5] };
+    seam([5.85, 5.7, 5.55].map((y) => onEll(0, y, chest.c, chest.r)));
+  }
   // gonfiabile: più sottile in profondità, sta tra i libri e la parete
   alien.position.set(11.6, 0, -1.82); // contro la parete, dietro la pila
   alien.scale.set(0.455, 0.455, 0.34); // alto circa 40 cm
