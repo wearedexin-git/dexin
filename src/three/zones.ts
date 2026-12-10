@@ -38,7 +38,8 @@ export const zones: Record<ZoneId, Zone> = {
     // pos V(-4.89, 12.03, 14.3), look V(2.8, 4.45, -1.5), vfov 39 (per tornare indietro basta rimetterla)
     // 7/12: riquadrata sugli oggetti veri (poster Macchiato compreso, con margine sotto i pulsanti in alto), stessa direzione di prima
     // (spostata in avanti e un po' stretta). Prima: pos V(-2.6, 18.4, 16.4), look V(4.2, 3.4, -0.4), vfov 34.1
-    photo: { pos: V(-3.05, 19.94, 14.84), look: V(3.75, 4.94, -1.96), vfov: 33 },
+    // 9/12: scelta dell'utente, scrivania vista di fronte e più vicina, con i due poster interi. Prima: pos V(-3.05, 19.94, 14.84), look V(3.75, 4.94, -1.96), vfov 33
+    photo: { pos: V(3.6, 10.5, 22.5), look: V(4.6, 4.2, -1.6), vfov: 29.5 },
     look: V(3.5, 3.0, -1.2), lookPortrait: V(-2.3, 5.4, -1.2),
     span: 22, spanPortrait: 10.75, panPortrait: [-4, 12],
     labels: [],
@@ -59,7 +60,7 @@ export const zones: Record<ZoneId, Zone> = {
   tech: {
     id: 'tech', title: 'Tech & XR',
     look: V(4.3, 0.3, -1.0), lookPortrait: V(5.4, 0, -1.2), span: 11.25, spanPortrait: 7, panPortrait: [3.5, 8],
-    labels: ['macbook', 'ipad', 'visore', 'vinile'],
+    labels: ['macbook', 'ipad', 'visore'],
     hubLabel: true,
   },
   team: {
@@ -80,15 +81,15 @@ export const zones: Record<ZoneId, Zone> = {
 
 /** a quale zona appartiene un oggetto cliccabile */
 export const objectZone: Record<string, ZoneId> = {
-  'light-red': 'gioco', 'light-yellow': 'gioco', 'light-green': 'gioco', beerpong: 'gioco', pizza: 'gioco',
+  'light-red': 'gioco', 'light-yellow': 'gioco', 'light-green': 'gioco', beerpong: 'gioco',
   lavagna: 'processo',
-  visore: 'tech', vinile: 'tech', macbook: 'tech', ipad: 'tech',
+  visore: 'tech', macbook: 'tech', ipad: 'tech',
   'persona-1': 'team', 'persona-2': 'team', 'persona-3': 'team', libri: 'team', divano: 'team', omino: 'team', alieno: 'team',
   'poster-margarita': 'casestudy', 'poster-macchiato': 'casestudy',
 };
 
 /** oggetti che reagiscono subito anche dalla scrivania intera (gli easter egg) */
-export const instant = new Set(['alieno', 'omino', 'pizza']);
+export const instant = new Set(['alieno', 'omino']);
 
 export const LABELS: Record<string, string> = {
   'light-red': 'Non oggi',
@@ -99,7 +100,6 @@ export const LABELS: Record<string, string> = {
   macbook: 'Scrivici',
   ipad: 'Musica',
   visore: 'Indossa il visore',
-  vinile: 'Lato A',
   'persona-1': 'Chi è?',
   'persona-2': 'Chi è?',
   'persona-3': 'Chi è?',

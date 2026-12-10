@@ -22,7 +22,6 @@ export interface Props {
   /** teste dei personaggi sul divano, montate "su molla" */
   heads: Record<string, THREE.Object3D>;
   books: THREE.Mesh[];
-  coaster: THREE.Object3D;
   alien: THREE.Object3D;
   omino: THREE.Object3D;
   headset: THREE.Object3D;
@@ -164,22 +163,6 @@ function macchiatoTexture() {
     c.fillStyle = '#f2ecdc'; c.fillRect(492, 872, 28, 14);
     ['#1f8a4c', '#ffffff', '#cf2b2b'].forEach((col, i) => { c.fillStyle = col; c.fillRect(548, 870 + i * 11, 60, 9); });
     c.strokeStyle = 'rgba(35,31,28,.4)'; c.lineWidth = 1; c.strokeRect(548, 870, 60, 31);
-  });
-}
-
-function coasterTexture() {
-  return canvasTexture(512, 512, (c) => {
-    c.fillStyle = '#141414'; c.fillRect(0, 0, 512, 512);
-    c.strokeStyle = 'rgba(255,255,255,.08)'; c.lineWidth = 3;
-    for (let r = 120; r < 250; r += 12) { c.beginPath(); c.arc(256, 256, r, 0, Math.PI * 2); c.stroke(); }
-    const stripes = ['#f4f0e4', '#f2c230', '#ee7d2a', '#d93a2a'];
-    c.translate(256, 256); c.rotate(-0.8); c.translate(-256, -256); // bande orizzontali viste dalla camera
-    c.save(); c.beginPath(); c.arc(256, 256, 132, 0, Math.PI * 2); c.clip();
-    stripes.forEach((col, i) => { c.fillStyle = col; c.fillRect(110, 124 + i * 66, 292, 66); });
-    c.restore();
-    c.fillStyle = '#c4281c'; c.font = `italic 900 44px ${HAND}`; c.textAlign = 'center';
-    c.fillText('Hot Tracks', 256, 196);
-    c.fillStyle = '#111'; c.beginPath(); c.arc(256, 256, 8, 0, Math.PI * 2); c.fill();
   });
 }
 
@@ -592,28 +575,6 @@ export function buildProps({ scene, mat, shadowed, pickable, anchor }: PropsCtx)
       look: new THREE.Vector3(0, 1.45, 0).applyMatrix4(headset.matrixWorld),
     };
   };
-
-  /* Sottobicchiere a forma di vinile */
-  const coaster = new THREE.Mesh(new THREE.CylinderGeometry(0.56, 0.56, 0.08, 48), [
-    mat(0x151515, 0.7), new THREE.MeshStandardMaterial({ map: coasterTexture(), roughness: 0.6 }), mat(0x151515, 0.7),
-  ]);
-  coaster.position.set(7.75, 0.04, 2.2); // sotto la tazza
-  coaster.name = 'vinile';
-  add(coaster, 'vinile');
-  anchor(coaster, 'vinile', 0, 0.18, 0);
-
-  /* Cavo bianco sottile: esce dal visore, scende sul mobile e arriva al sottobicchiere (come nella foto) */
-  headset.updateMatrixWorld(true);
-  const cStart = headset.localToWorld(new THREE.Vector3(-0.6, 0.12, 0.36)); // esce dal davanti del visore
-  const cEnd = coaster.position.clone();
-  const cDir = cStart.clone().sub(cEnd); cDir.y = 0; cDir.normalize();
-  cEnd.addScaledVector(cDir, 0.58).y = 0.07; // si ferma sul bordo del vinile
-  const cMid1 = cStart.clone().lerp(cEnd, 0.35); cMid1.y = 0.04;
-  const cMid2 = cStart.clone().lerp(cEnd, 0.7); cMid2.y = 0.035;
-  const cablePath = new THREE.CatmullRomCurve3([cStart, cMid1, cMid2, cEnd]);
-  const cable = new THREE.Mesh(new THREE.TubeGeometry(cablePath, 24, 0.025, 6, false), mat(0xf2f2f0, 0.5));
-  cable.name = 'cavo-visore';
-  add(cable);
 
   /* Divano arancione con i personaggi Dexin */
   const sofa = new THREE.Group();
@@ -1310,5 +1271,5 @@ export function buildProps({ scene, mat, shadowed, pickable, anchor }: PropsCtx)
   alien.name = 'alieno';
   add(alien, 'alieno');
 
-  return { heads, books, coaster, alien, omino, headset, headsetEye };
+  return { heads, books, alien, omino, headset, headsetEye };
 }

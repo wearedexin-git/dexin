@@ -27,7 +27,7 @@ export interface SceneParts {
   aimDots: THREE.InstancedMesh;
   makeCup: (color: number, height: number) => THREE.Group;
   props: Props;
-  /** lampada: sera calda ↔ ufficio di giorno */
+  /** luce calda della sera e piccoli gesti della scena */
   mood: Mood;
 }
 
@@ -43,7 +43,7 @@ const DESK_FRONT = 3.8;
 const DESK_D = DESK_FRONT + 2.6;
 const DESK_Z = (DESK_FRONT - 2.6) / 2;
 /** bordi sinistro e destro della scrivania (x nel mondo): ≈2,7 m, i due bordi stanno nell'inquadratura */
-/** mensola a parete sopra la lampada: ci stanno i libri (centro x, quota y del piano, larghezza, profondità) */
+/** mensola a parete: ci stanno i libri (centro x, quota y del piano, larghezza, profondità) */
 export const SHELF = { x: 7.7, y: 4.3, w: 3.2, d: 1.4 };
 export const DESK_X0 = -4.6, DESK_X1 = 13.4; // 18 unità ≈ 2 m (prima 25, troppo lunga: sembrava una banchina)
 
@@ -112,71 +112,6 @@ function lensTexture(bg: string, lines: string[]) {
     c.font = `900 64px ${SANS}`;
     lines.forEach((l, i) => c.fillText(l, 128, 118 + (i - (lines.length - 1) / 2) * 62 + 22));
   });
-}
-
-function pizzaBoxTexture() {
-  return canvasTexture(1024, 1024, (c) => {
-    c.fillStyle = '#fbfaf7';
-    c.fillRect(0, 0, 1024, 1024);
-    // pizza disegnata, in parte coperta dal biglietto (che è un foglio vero, sopra la scatola)
-    c.save();
-    c.translate(470, 520);
-    c.fillStyle = '#e9b35f';
-    c.beginPath(); c.arc(0, 0, 250, 0, Math.PI * 2); c.fill();
-    c.fillStyle = '#f3cf86';
-    c.beginPath(); c.arc(0, 0, 228, 0, Math.PI * 2); c.fill();
-    c.fillStyle = '#d9412c';
-    c.beginPath(); c.arc(0, 0, 200, 0, Math.PI * 2); c.fill();
-    c.fillStyle = '#fff1d2';
-    for (let i = 0; i < 7; i++) { const a = i * 0.9 + 0.3, r = 70 + (i % 3) * 40; c.beginPath(); c.ellipse(Math.cos(a) * r, Math.sin(a) * r, 40, 32, a, 0, Math.PI * 2); c.fill(); }
-    c.fillStyle = '#2f8f3a';
-    for (let i = 0; i < 6; i++) { const a = i * 1.1 + 0.8, r = 50 + (i % 2) * 70; c.beginPath(); c.ellipse(Math.cos(a) * r, Math.sin(a) * r, 24, 11, a, 0, Math.PI * 2); c.fill(); }
-    c.restore();
-    c.fillStyle = '#111';
-    c.textAlign = 'center';
-    c.font = `900 84px ${SANS}`;
-    c.fillText('MAKE PIZZA NOT WAR', 500, 860, 900);
-    // i due fori rotondi del cartone, sul lato sinistro
-    c.strokeStyle = 'rgba(0,0,0,.28)'; c.lineWidth = 4;
-    for (const y of [250, 770]) { c.beginPath(); c.arc(92, y, 34, 0, Math.PI * 2); c.stroke(); }
-    // in basso a sinistra: "inquadra il QR code" con il codice accanto
-    c.fillStyle = '#1a1a1a'; c.textAlign = 'left';
-    c.font = `800 30px ${SANS}`;
-    c.fillText('INQUADRA IL', 70, 930);
-    c.fillText('QR CODE', 70, 966);
-    const q = 10, x0 = 300, y0 = 896;
-    for (let y = 0; y < 9; y++) for (let x = 0; x < 9; x++) {
-      const corner = (x < 3 && y < 3) || (x > 5 && y < 3) || (x < 3 && y > 5);
-      if (corner ? !(x % 6 === 1 && y % 6 === 1) : (x * 7 + y * 13) % 5 < 2) c.fillRect(x0 + x * q, y0 + y * q, q, q);
-    }
-  });
-}
-
-/** il biglietto "Sto in call!" scritto a pennarello, attaccato alla scatola */
-function noteTexture() {
-  return canvasTexture(640, 452, (c) => {
-    c.fillStyle = '#fdfdfb';
-    c.fillRect(0, 0, 640, 452);
-    // bordi appena più scuri: il foglio si stacca dal cartone bianco
-    const edge = c.createLinearGradient(0, 0, 0, 452);
-    edge.addColorStop(0, 'rgba(0,0,0,.05)'); edge.addColorStop(0.15, 'rgba(0,0,0,0)'); edge.addColorStop(0.85, 'rgba(0,0,0,0)'); edge.addColorStop(1, 'rgba(0,0,0,.07)');
-    c.fillStyle = edge; c.fillRect(0, 0, 640, 452);
-    c.strokeStyle = 'rgba(0,0,0,.12)'; c.lineWidth = 4; c.strokeRect(2, 2, 636, 448);
-    c.fillStyle = '#e8344e';
-    c.strokeStyle = '#e8344e';
-    c.textAlign = 'left';
-    c.font = `132px ${HAND}`;
-    c.save(); c.translate(120, 190); c.rotate(-0.06); c.fillText('STO IN', 0, 0); c.restore();
-    c.save(); c.translate(170, 370); c.rotate(-0.04); c.fillText('CALL', 0, 0); c.restore();
-    // punto esclamativo alto e, sotto, la faccina sorridente disegnata di lato
-    c.lineCap = 'round'; c.lineWidth = 9;
-    c.beginPath(); c.moveTo(520, 250); c.lineTo(512, 345); c.stroke();
-    c.beginPath(); c.arc(510, 372, 6, 0, Math.PI * 2); c.fill();
-    c.lineWidth = 6;
-    c.beginPath(); c.arc(520, 418, 20, Math.PI * 0.15, Math.PI * 0.85); c.stroke();
-    c.beginPath(); c.arc(510, 405, 4, 0, Math.PI * 2); c.fill();
-    c.beginPath(); c.arc(530, 405, 4, 0, Math.PI * 2); c.fill();
-  }, 10);
 }
 
 function whiteboardTexture() {
@@ -615,31 +550,6 @@ export function buildScene(): SceneParts {
     pickable(b, 'beerpong');
     balls.add(b);
   });
-
-  /* Scatola della pizza appoggiata alla parete */
-  const boxMats = [mat(0xe9e5dc, 0.9), mat(0xe9e5dc, 0.9), mat(0xf1eee8, 0.9), mat(0xe2ddd3, 0.9),
-    new THREE.MeshStandardMaterial({ map: pizzaBoxTexture(), roughness: 0.85 }), mat(0xf2f2f2, 0.8)];
-  const pizza = shadowed(new THREE.Mesh(new THREE.BoxGeometry(3.2, 3.2, 0.42), boxMats));
-  // il foglio attaccato con due pezzi di scotch, leggermente storto
-  const note = new THREE.Mesh(new THREE.PlaneGeometry(1.95, 1.38), new THREE.MeshStandardMaterial({ map: noteTexture(), roughness: 0.9 }));
-  note.position.set(-0.05, 0.72, 0.216);
-  note.rotation.z = 0.07;
-  note.castShadow = true;
-  pizza.add(note);
-  const tapeMat = new THREE.MeshStandardMaterial({ color: 0xe8e0c4, roughness: 0.35, transparent: true, opacity: 0.85 });
-  for (const sx of [-1, 1]) {
-    const tape = new THREE.Mesh(new THREE.PlaneGeometry(0.42, 0.16), tapeMat);
-    tape.position.set(sx * 0.9, 0.62, 0.004);
-    tape.rotation.z = sx * 0.5;
-    note.add(tape);
-  }
-  pizza.position.set(-3.8, 1.36, 0.9); // appoggiata alla parete, sul bordo sinistro della scrivania
-  pizza.scale.setScalar(0.85); // ~35 cm, come una scatola da pizza vera da 33-40
-  pizza.rotation.set(-0.05, 0.95, 0, 'YXZ'); // quasi di fianco, appoggiata alla parete col lato destro (come in foto)
-  pizza.name = 'pizza';
-  pickable(pizza, 'pizza');
-  scene.add(pizza);
-  anchor(pizza, 'pizza', 0, 1.32, 0.3);
 
   /* Semaforo */
   const tl = new THREE.Group();

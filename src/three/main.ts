@@ -60,7 +60,7 @@ const pmrem = new THREE.PMREMGenerator(renderer);
 scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
 scene.environmentIntensity = 0.3;
 pmrem.dispose();
-parts.mood.apply(); // la lampada decide quanta luce ambiente c'è
+parts.mood.apply(); // l'atmosfera (sera calda) decide quanta luce ambiente c'è
 
 // ombre di contatto: una macchia morbida sotto ogni oggetto lo "appoggia" sul piano
 const blobTex = (() => {
@@ -79,8 +79,8 @@ const blobMat = new THREE.MeshBasicMaterial({ map: blobTex, transparent: true, d
 const CONTACT: [string, number, number, number?, number?][] = [
   // oggetto, larghezza, profondità, spostamento x, spostamento z (in coordinate dell'oggetto)
   ['pila', 1.3, 1.3], ['blu', 2.3, 0.9, 1.12, 0], ['semaforo', 1.6, 1.6], ['lavagna', 3.0, 0.7, 0, 0.3],
-  ['quaderno', 2.2, 2.8], ['macbook', 3.2, 2.6, 0, -0.1], ['ipad', 2.4, 1.3, 0, -0.2], ['visore', 2.8, 1.8], ['vinile', 1.5, 1.5],
-  ['divano', 4.0, 1.9], ['omino', 0.7, 0.7], ['alieno', 2.6, 1.6], ['pizza', 3.0, 0.9, 0, 0.2],
+  ['quaderno', 2.2, 2.8], ['macbook', 3.2, 2.6, 0, -0.1], ['ipad', 2.4, 1.3, 0, -0.2], ['visore', 2.8, 1.8],
+  ['divano', 4.0, 1.9], ['omino', 0.7, 0.7], ['alieno', 2.6, 1.6],
 ];
 for (const [name, w, d, dx = 0, dz = 0] of CONTACT) {
   const o = scene.getObjectByName(name);
@@ -96,8 +96,8 @@ for (const [name, w, d, dx = 0, dz = 0] of CONTACT) {
   scene.add(blob);
 }
 
-// 2/12: oggetti messi da parte, non cancellati: ci ragioniamo piano piano. Per riaverne uno basta toglierlo da questa lista.
-const HIDDEN: string[] = ['cavo-visore', 'vinile', 'tazza', 'sottomano', 'foglio', 'penna', 'lampada', 'pianta', 'pizza']; // nascosti, non cancellati: si possono riportare togliendoli da qui
+// oggetti messi da parte senza cancellarli: per nasconderne uno basta aggiungerne il nome qui (9/12: lista vuota)
+const HIDDEN: string[] = [];
 for (const n of HIDDEN) {
   const o = scene.getObjectByName(n);
   if (!o) continue;
@@ -244,7 +244,7 @@ function tick(dt: number) {
   return busy;
 }
 
-// ogni tanto un piccolo gesto (pianta, alieno, vinile, teste, lampada): la scena è viva, ma a riposo la GPU riposa
+// ogni tanto un piccolo gesto (pianta, alieno, teste, luce calda): la scena è viva, ma a riposo la GPU riposa
 if (!reduceMotion) setInterval(() => { if (document.visibilityState === 'visible' && (mode === 'hub' || mode === 'zone')) { parts.mood.pulse(); wake(3000); } }, 7000);
 
 /* ---------- Navigazione tra le zone ---------- */
@@ -303,7 +303,7 @@ function flash(id: LightId, hold = 1400) {
 const raycaster = new THREE.Raycaster();
 const pointer = new THREE.Vector2();
 const lift = new Map<THREE.Object3D, { base: number; v: number }>();
-const LIFTABLE = ['beerpong', 'lavagna', 'pizza', 'vinile', 'visore', 'persona-1', 'persona-2', 'persona-3'];
+const LIFTABLE = ['beerpong', 'lavagna', 'visore', 'persona-1', 'persona-2', 'persona-3'];
 
 function pick(e: { clientX: number; clientY: number }) {
   pointer.set((e.clientX / innerWidth) * 2 - 1, -(e.clientY / innerHeight) * 2 + 1);
@@ -492,13 +492,6 @@ function squash(obj: THREE.Object3D) {
     return t < 2 || (obj.scale.set(1, 1, 1), (obj.rotation.z = 0), false);
   });
 }
-function spin(obj: THREE.Object3D) {
-  animate((t, dt) => { obj.rotation.y += dt * 14 * Math.exp(-t * 0.9); return t < 4.5; });
-}
-function wobble(obj: THREE.Object3D) {
-  const r0 = obj.rotation.z;
-  animate((t) => { obj.rotation.z = r0 + Math.sin(t * 18) * 0.06 * Math.exp(-t * 4); return t < 1.2 || ((obj.rotation.z = r0), false); });
-}
 function pullBook(book: THREE.Object3D) {
   const z0 = book.position.z;
   animate((t) => {
@@ -519,13 +512,10 @@ function activate(id: string) {
   if (id === 'light-red') { flash('red'); toast('Ok, niente fretta. Il semaforo resta qui.'); }
   else if (id === 'light-yellow' || id === 'beerpong') { flash('yellow', 0); startGame(); }
   else if (id === 'light-green') contact(true);
-  else if (id === 'pizza') { toast('Sto in call! Ripassa tra cinque minuti.'); wobble(rootOf('pizza')!); }
   else if (id === 'alieno') { squash(props.alien); collect('alieno'); }
   else if (id === 'omino') { hop(props.omino); collect('omino'); }
   else if (id === 'macbook') { contact(); collect('contatto'); }
-  else if (id === 'vinile') { spin(props.coaster); toast('♪ Hot Tracks, lato A'); }
   else if (id === 'visore') enterXR();
-  else if (id === 'lampada') { toast(parts.mood.toggle() ? 'Sera: lampada accesa.' : 'Giorno: lampada spenta.'); wake(); }
   else if (id === 'libri') {
     pullBook(props.books[4]);
     openSheet(`<p class="tag">${METODO.tag}</p><h2>${METODO.title}</h2><p>${METODO.body}</p>
@@ -544,8 +534,8 @@ function activate(id: string) {
 
 let game: BeerPong | undefined;
 
-// durante il gioco quaderno, MacBook, iPad, vinile, lavagna e semaforo si spostano per liberare la corsia e la vista
-const LANE = ['quaderno', 'macbook', 'ipad', 'visore', 'cavo-visore', 'vinile', 'lavagna', 'semaforo', 'pianta', 'tazza', 'foglio', 'penna', 'sottomano'].filter((n) => !HIDDEN.includes(n));
+// durante il gioco quaderno, MacBook, iPad, lavagna e semaforo si spostano per liberare la corsia e la vista
+const LANE = ['quaderno', 'macbook', 'ipad', 'visore', 'lavagna', 'semaforo', 'pianta', 'tazza'].filter((n) => !HIDDEN.includes(n));
 function clearLane(clear: boolean) {
   for (const n of LANE) {
     const o = scene.getObjectByName(n)!;
@@ -763,7 +753,7 @@ function cue(id: string) {
 
 /* ---------- Ingresso degli oggetti ---------- */
 
-const ARRIVALS = ['pizza', 'blu', 'pila', 'semaforo', 'lavagna', 'quaderno', 'macbook', 'ipad', 'vinile', 'visore', 'divano', 'omino', 'libri', 'alieno'].filter((n) => !HIDDEN.includes(n));
+const ARRIVALS = ['blu', 'pila', 'semaforo', 'lavagna', 'quaderno', 'macbook', 'ipad', 'visore', 'divano', 'omino', 'libri', 'alieno'].filter((n) => !HIDDEN.includes(n));
 const entrance = createIntro(
   [...ARRIVALS.map((n) => scene.getObjectByName(n)!), ...scene.getObjectByName('palline')!.children],
   {
