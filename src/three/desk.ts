@@ -11,21 +11,23 @@ export interface Mood {
   apply: () => void;
   /** parte un piccolo gesto (la scena è viva senza essere sempre in movimento) */
   pulse: () => void;
-  /** fa avanzare il gesto in corso; true finché dura */
+  /** fa avanzare il gesto in corso (e il cambio di luce); true finché dura */
   idle: (dt: number) => boolean;
+  /** accende o spegne la lampada da terra: sera ↔ giorno. Restituisce true se ora è sera */
+  toggle: () => boolean;
 }
 
-export interface DeskLights { window: THREE.SpotLight; hemi: THREE.HemisphereLight; sun: THREE.DirectionalLight; fill: THREE.SpotLight }
+export interface DeskLights {
+  window: THREE.SpotLight; hemi: THREE.HemisphereLight; sun: THREE.DirectionalLight; fill: THREE.SpotLight;
+  lamp: { light: THREE.PointLight; glass: THREE.MeshPhysicalMaterial; filament: THREE.MeshBasicMaterial };
+}
 
 export function buildDeskExtras(ctx: PropsCtx, L: DeskLights, props: Props): Mood {
   const { scene, shadowed, pickable } = ctx;
   buildDevices(ctx);
   const add = <T extends THREE.Object3D>(o: T, id?: string) => { shadowed(o); if (id) pickable(o, id); scene.add(o); return o; };
 
-  /* Luce calda della sera, sotto la mensola */
-  const lampLight = new THREE.PointLight(0xffb36b, 0, 0, 2);
-  lampLight.position.set(8.3, 2.1, -1.1);
-  scene.add(lampLight);
+  // 15/12: tolta la luce calda della lampada (faceva una macchia sulla parete senza una fonte visibile)
   /* Bigliettini sulla parete, tra la lavagna e il poster */
   const notes: [number, number, number, number, number][] = [
     [3.95, 3.9, 0xf0d466, 0.08, 1], [5.0, 3.35, 0xeea6b6, -0.12, 2], [4.2, 2.85, 0x9fd6bc, 0.05, 3], [5.2, 4.3, 0xa7c6ee, 0.14, 4], // 11/12: spostati a sinistra di 0,55, staccati dalla mensola
@@ -146,32 +148,62 @@ export function buildDeskExtras(ctx: PropsCtx, L: DeskLights, props: Props): Moo
   plant.name = 'pianta';
   add(plant);
 
-  /* Atmosfera: sera calda (on) o ufficio luminoso di giorno */
-  const base = { win: L.window.intensity, hemi: L.hemi.intensity, sun: L.sun.intensity, fill: L.fill.intensity };
-  const day = new THREE.Color(0xdad7d1), night = new THREE.Color(0x2a2420);
-  const on = true;
+  /* Atmosfera: sera calda (lampada accesa) o ufficio luminoso di giorno (lampada spenta).
+     15/12: un clic sulla lampada da terra passa dall'una all'altra con una dissolvenza breve */
+  const base = { win: L.window.intensity, hemi: L.hemi.intensity, sun: L.sun.intensity, fill: L.fill.intensity, lamp: L.lamp.light.intensity };
+  const C = (hex: number) => new THREE.Color(hex);
+  const DAY = {
+    bg: C(0xdad7d1), win: C(0xfdf6ec), hemi: C(0xffffff), ground: C(0xd8d3cb), sun: C(0xfffcf8), fill: C(0xfffaf2), filament: C(0x6b5a44),
+  };
+  const NIGHT = {
+    bg: C(0x2a2420), win: C(0xffd3a2), hemi: C(0xffe0b8), ground: C(0x8c6a4c), sun: C(0xffd9ae), fill: C(0xffdcb2), filament: C(0xffc070),
+  };
+  let on = true; // si parte di sera, con la lampada accesa
+  let k = 1; // 0 = giorno, 1 = sera (durante la dissolvenza sta in mezzo)
+  const bg = new THREE.Color();
   const apply = () => {
-    const mix = (d: number, n: number) => (on ? n : d);
-    L.window.intensity = base.win * mix(1, 0.1);
-    L.hemi.intensity = base.hemi * mix(1, 0.3);
-    L.sun.intensity = base.sun * mix(1, 0.3);
-    L.fill.intensity = base.fill * mix(1, 0.1);
-    scene.environmentIntensity = mix(0.3, 0.08);
-    scene.background = on ? night : day;
-    lampLight.intensity = on ? 18 : 0;
+    // come nella foto di riferimento dell'utente: di sera tutto è un riempimento caldo e debole, con ombre chiare
+    const mix = (d: number, n: number) => d + (n - d) * k;
+    const col = (c: THREE.Color, d: THREE.Color, n: THREE.Color) => c.copy(d).lerp(n, k);
+    L.window.intensity = base.win * mix(1, 0.22);
+    col(L.window.color, DAY.win, NIGHT.win);
+    L.hemi.intensity = base.hemi * mix(1, 0.7);
+    col(L.hemi.color, DAY.hemi, NIGHT.hemi);
+    col(L.hemi.groundColor, DAY.ground, NIGHT.ground);
+    L.sun.intensity = base.sun * mix(1, 0.24);
+    col(L.sun.color, DAY.sun, NIGHT.sun);
+    L.sun.shadow.intensity = mix(1, 0.5);
+    L.fill.intensity = base.fill * mix(1, 0.22);
+    col(L.fill.color, DAY.fill, NIGHT.fill);
+    scene.environmentIntensity = mix(0.3, 0.11);
+    scene.background = col(bg, DAY.bg, NIGHT.bg);
+    // la lampada: luce, vetro che brilla e filamento acceso
+    L.lamp.light.intensity = base.lamp * k;
+    L.lamp.glass.emissiveIntensity = 0.85 * k;
+    L.lamp.glass.opacity = 0.18 + 0.22 * k; // spenta il vetro torna trasparente
+    col(L.lamp.filament.color, DAY.filament, NIGHT.filament);
+  };
+  const toggle = () => { on = !on; return on; };
+  const fade = (dt: number) => {
+    const goal = on ? 1 : 0;
+    if (k === goal) return false;
+    k = goal > k ? Math.min(goal, k + dt / 0.6) : Math.max(goal, k - dt / 0.6);
+    apply();
+    return true;
   };
 
-  /* Piccoli gesti a turno, uno ogni tanto: pianta e alieno ondeggiano, le teste annuiscono, la luce calda respira */
-  let phase = 2, t = 0, active = false;
+  /* Piccoli gesti a turno, uno ogni tanto: pianta e alieno ondeggiano, le teste annuiscono */
+  let phase = 1, t = 0, active = false;
   let b = { plant: 0, alien: 0, heads: [] as number[] };
   const heads = Object.values(props.heads);
   const pulse = () => {
     if (active) return;
-    active = true; t = 0; phase = (phase + 1) % 3;
+    active = true; t = 0; phase = (phase + 1) % 2;
     b = { plant: plant.rotation.z, alien: props.alien.rotation.z, heads: heads.map((h) => h.rotation.z) };
   };
   const idle = (dt: number) => {
-    if (!active) return false;
+    const fading = fade(dt);
+    if (!active) return fading;
     t += dt;
     const u = Math.min(1, t / 2.4), e = Math.sin(Math.PI * u);
     if (phase === 0) {
@@ -179,11 +211,9 @@ export function buildDeskExtras(ctx: PropsCtx, L: DeskLights, props: Props): Moo
       props.alien.rotation.z = b.alien + 0.035 * e * Math.sin(u * 4 * Math.PI);
     } else if (phase === 1) {
       heads.forEach((h, i) => { h.rotation.z = b.heads[i] + 0.1 * e * Math.sin(u * 4 * Math.PI + i * 1.6); });
-    } else if (on) {
-      lampLight.intensity = 18 * (1 + 0.14 * e * Math.sin(u * 4 * Math.PI));
     }
-    if (u >= 1) { active = false; plant.rotation.z = b.plant; props.alien.rotation.z = b.alien; heads.forEach((h, i) => { h.rotation.z = b.heads[i]; }); if (on) lampLight.intensity = 18; }
-    return u < 1;
+    if (u >= 1) { active = false; plant.rotation.z = b.plant; props.alien.rotation.z = b.alien; heads.forEach((h, i) => { h.rotation.z = b.heads[i]; }); }
+    return u < 1 || fading;
   };
-  return { apply, pulse, idle };
+  return { apply, pulse, idle, toggle };
 }

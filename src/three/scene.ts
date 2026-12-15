@@ -8,6 +8,7 @@ import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeom
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { buildProps, type Props } from './props';
 import { buildDeskExtras, type Mood } from './desk';
+import { floorLamp, officeChair, wallOutlet } from './room';
 
 export type LightId = 'red' | 'yellow' | 'green';
 
@@ -53,7 +54,7 @@ const FWD = 1.6; // 15/12: più avanti (era 1,1)
 export const CABINET = { seams: [-6.2, 0.35, 6.97, 13.4], knobs: [-0.25, 0.95, 12.8, 14.0], front: 0.4 };
 
 export const PALETTE = {
-  wall: 0xdad7d1, // grigio caldo da ufficio, non azzurrino
+  wall: 0xe2dacd, // 15/12: color sabbia chiaro, più caldo (era grigio 0xdad7d1)
   cabinet: 0xf5f3ee, // bianco leggermente caldo
   yellow: 0xffc928,
   red: 0xe23a2e,
@@ -206,7 +207,7 @@ function wallTexture(pools: boolean) {
   const W = 1024, H = 512;
   return canvasTexture(W, H, (c) => {
     const g = c.createLinearGradient(0, 0, 0, H);
-    g.addColorStop(0, '#e4e1db'); g.addColorStop(0.4, '#dad7d1'); g.addColorStop(1, '#d2cec7');
+    g.addColorStop(0, '#ebe4da'); g.addColorStop(0.4, '#e2dacd'); g.addColorStop(1, '#d8cfc2'); // 15/12: più calda (era #e4e1db → #d2cec7)
     c.fillStyle = g; c.fillRect(0, 0, W, H);
     if (pools) {
       for (let x = 70; x < W; x += 146) {
@@ -220,35 +221,30 @@ function wallTexture(pools: boolean) {
   }, 0);
 }
 
-/** ciò che si intravede oltre la vetrata: un altro ufficio, disegnato in piccolo e sfocato dal filtro della GPU (scrivanie, sedie, una pianta, faretti) */
-function officeBeyondTexture() {
-  const W = 160, H = 240; // piano 20 × 30 unità: 8 pixel per unità; il pavimento è in basso
-  const tex = canvasTexture(W, H, (c) => {
-    c.fillStyle = '#e2e6e4'; c.fillRect(0, 0, W, 130); // parete di fondo
-    const ceil = c.createLinearGradient(0, 0, 0, 40);
-    ceil.addColorStop(0, '#f2f3f1'); ceil.addColorStop(1, '#e2e6e4');
-    c.fillStyle = ceil; c.fillRect(0, 0, W, 40);
-    c.fillStyle = '#fffdf6'; // faretti a soffitto
-    for (let x = 90; x < W; x += 28) c.fillRect(x, 8, 14, 3);
-    const fl = c.createLinearGradient(0, 130, 0, H);
-    fl.addColorStop(0, '#cbc4b8'); fl.addColorStop(1, '#bdb5a8');
-    c.fillStyle = fl; c.fillRect(0, 130, W, H - 130); // pavimento
-    c.fillStyle = 'rgba(150,160,165,0.55)'; c.fillRect(100, 92, 26, 36); // armadio / porta in fondo
-    for (const x of [78, 124]) { // due scrivanie con monitor e sedia
-      c.fillStyle = 'rgba(120,128,132,0.7)'; c.fillRect(x, 142, 36, 4); c.fillRect(x + 2, 146, 3, 22); c.fillRect(x + 31, 146, 3, 22);
-      c.fillStyle = 'rgba(70,76,82,0.75)'; c.fillRect(x + 12, 128, 14, 11);
-      c.fillStyle = 'rgba(95,102,108,0.7)'; c.beginPath(); c.arc(x + 18, 160, 8, 0, Math.PI * 2); c.fill(); c.fillRect(x + 16, 168, 4, 14);
+
+/** trama dell'intonaco: macchie morbide e grana fine, ripetibile. Va usata come bumpMap (rilievo), non come colore */
+function plasterTexture() {
+  const S = 512;
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = S;
+  const c = canvas.getContext('2d')!;
+  c.fillStyle = '#808080'; c.fillRect(0, 0, S, S);
+  // pennellate di spatola: macchie larghe e sfumate, ridisegnate anche oltre i bordi così la piastrella si ripete senza cuciture
+  for (let i = 0; i < 260; i++) {
+    const x = Math.random() * S, y = Math.random() * S, r = 14 + Math.random() * 46, v = Math.random() < 0.5 ? 255 : 0;
+    for (const dx of [-S, 0, S]) for (const dy of [-S, 0, S]) {
+      const g = c.createRadialGradient(x + dx, y + dy, 0, x + dx, y + dy, r);
+      g.addColorStop(0, `rgba(${v},${v},${v},0.16)`); g.addColorStop(1, `rgba(${v},${v},${v},0)`);
+      c.fillStyle = g; c.fillRect(x + dx - r, y + dy - r, r * 2, r * 2);
     }
-    c.fillStyle = 'rgba(160,152,142,0.7)'; c.fillRect(147, 158, 8, 10); // pianta in vaso
-    c.fillStyle = 'rgba(88,128,92,0.8)';
-    for (let i = 0; i < 6; i++) { c.beginPath(); c.ellipse(151 + (i - 2.5) * 2.5, 142 - (i % 3) * 3, 3, 10, (i - 2.5) * 0.25, 0, Math.PI * 2); c.fill(); }
-    // riflesso diagonale del vetro
-    const sh = c.createLinearGradient(0, 0, W, H * 0.6);
-    sh.addColorStop(0.35, 'rgba(255,255,255,0)'); sh.addColorStop(0.5, 'rgba(255,255,255,0.14)'); sh.addColorStop(0.65, 'rgba(255,255,255,0)');
-    c.fillStyle = sh; c.fillRect(0, 0, W, H);
-  }, 0);
-  tex.magFilter = THREE.LinearFilter;
-  tex.minFilter = THREE.LinearMipmapLinearFilter;
+  }
+  // grana fine della sabbia nell'intonaco
+  const img = c.getImageData(0, 0, S, S), d = img.data;
+  for (let i = 0; i < d.length; i += 4) { const n = (Math.random() - 0.5) * 16; d[i] += n; d[i + 1] += n; d[i + 2] += n; }
+  c.putImageData(img, 0, 0);
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.anisotropy = 8;
   return tex;
 }
 
@@ -309,33 +305,18 @@ export function buildScene(): SceneParts {
   scene.add(glow);
 
   /* Parete e mobile */
-  const wall = new THREE.Mesh(new THREE.PlaneGeometry(90, 44), mat(0xffffff, 0.95, { map: wallTexture(true) }));
+  const plaster = plasterTexture();
+  const plasterSide = plaster.clone();
+  plaster.repeat.set(90 / 6, 44 / 6); // una piastrella ogni 6 unità (≈66 cm)
+  plasterSide.repeat.set(16 / 6, 44 / 6);
+  const wall = new THREE.Mesh(new THREE.PlaneGeometry(90, 44), mat(0xffffff, 0.95, { map: wallTexture(true), bumpMap: plaster, bumpScale: 2 }));
   wall.position.set(4, 14, -2.6);
   wall.receiveShadow = true;
   wall.name = 'parete';
   scene.add(wall);
-  // montanti della vetrata, come nella foto: bordo del vetro a sinistra, profilo scuro a destra dietro l'alieno
-  const strip = (x: number, w: number, color: number, z = -2.56) => {
-    const m = new THREE.Mesh(new THREE.BoxGeometry(w, 26, 0.06), mat(color, 0.5, { metalness: 0.15 }));
-    m.position.set(x, 13, z);
-    m.receiveShadow = true;
-    scene.add(m);
-  };
-  strip(-5.95, 0.4, 0xb9b8b3);
-  strip(-6.17, 0.06, 0x45433f, -2.54);
-  strip(14.9, 0.8, 0x706e6a);
-  strip(14.52, 0.05, 0x43413d, -2.52);
-  // nastro di carta attaccato a cavallo del bordo del vetro (come nella foto: uno a metà altezza, uno in alto)
-  const wallTape = mat(0xe4dcc6, 0.85, { transparent: true, opacity: 0.92 });
-  for (const [y, w, rz] of [[7.15, 1.25, 0.03], [12.6, 1.05, -0.04]]) {
-    const t = new THREE.Mesh(new THREE.PlaneGeometry(w, 0.3), wallTape);
-    t.position.set(-5.8, y, -2.5);
-    t.rotation.z = rz;
-    t.receiveShadow = true;
-    scene.add(t);
-  }
+  // 15/12: tolti vetrata a sinistra, montanti e nastri di carta: una sola parete continua
   // angolo a destra: la parete gira in avanti oltre il mobile, e sotto si vede il pavimento grigio
-  const side = new THREE.Mesh(new THREE.PlaneGeometry(16, 44), mat(0xffffff, 0.95, { map: wallTexture(false) }));
+  const side = new THREE.Mesh(new THREE.PlaneGeometry(16, 44), mat(0xffffff, 0.95, { map: wallTexture(false), bumpMap: plasterSide, bumpScale: 2 }));
   side.rotation.y = -Math.PI / 2;
   side.position.set(20.3, 14, 5.4);
   side.receiveShadow = true;
@@ -346,22 +327,28 @@ export function buildScene(): SceneParts {
   floor.receiveShadow = true;
   scene.add(floor);
 
-  /* Vetrata a sinistra: oltre il vetro si intravede un altro ufficio; sotto un profilo scuro, come nei divisori da ufficio */
-  const glass = new THREE.Mesh(new THREE.PlaneGeometry(20, 30), mat(0xffffff, 0.3, { map: officeBeyondTexture() }));
-  glass.position.set(-16.2, FLOOR_Y + 15, -2.575);
-  glass.receiveShadow = true;
-  scene.add(glass);
-  const rail = new THREE.Mesh(new THREE.BoxGeometry(20, 0.3, 0.1), mat(0x45433f, 0.5, { metalness: 0.2 }));
-  rail.position.set(-16.2, FLOOR_Y + 0.15, -2.55);
-  scene.add(rail);
-  /* Battiscopa bianco dove la parete incontra il pavimento: sulla parete di fondo (dopo la vetrata) e sulla parete a destra */
+  /* Battiscopa bianco dove la parete incontra il pavimento: su tutta la parete di fondo e sulla parete a destra */
   const skirtMat = mat(0xf3f1ec, 0.5);
-  const skirtBack = new THREE.Mesh(new THREE.BoxGeometry(55, 0.4, 0.08), skirtMat);
-  skirtBack.position.set(21.4, FLOOR_Y + 0.2, -2.56);
+  const skirtBack = new THREE.Mesh(new THREE.BoxGeometry(70, 0.4, 0.08), skirtMat);
+  skirtBack.position.set(-14.7, FLOOR_Y + 0.2, -2.56);
   const skirtSide = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.4, 16), skirtMat);
   skirtSide.position.set(20.26, FLOOR_Y + 0.2, 5.4);
   skirtBack.receiveShadow = skirtSide.receiveShadow = true;
   scene.add(skirtBack, skirtSide);
+  // 15/12: placca con interruttore e presa sulla parete, appena sopra il piano, tra la pila rossa e il semaforo
+  const outlet = wallOutlet(mat);
+  outlet.position.set(-2.15, 1.05, -2.6);
+  scene.add(outlet);
+  // 15/12: sedia da ufficio davanti alla scrivania, vista da dietro, tra il MacBook e l'iPad
+  const chair = officeChair(mat);
+  chair.position.set(5.4, FLOOR_Y, 6.0);
+  chair.rotation.y = 0.12;
+  scene.add(chair);
+  // 15/12: lampada da terra con lampadina a globo a destra della scrivania (seconda foto dell'utente)
+  const { lamp, light: lampLight, glass: lampGlass, filament: lampFilament } = floorLamp(mat);
+  pickable(lamp, 'lampada'); // un clic accende e spegne: sera ↔ giorno
+  lamp.position.set(17.4, FLOOR_Y, -1.2); // lontana dagli oggetti, quasi contro la parete
+  scene.add(lamp);
 
   // Scrivania di Dexin: un lungo piano bianco (da x = -10.5 a x = 19.5, da z = -2.6 a z = 0.4, a quota 0) su gambe in legno chiaro,
   // con una cassettiera bianca a destra e un pannello sul retro. Il piano è rimasto dov'era: camera, zone e beer pong non cambiano.
@@ -690,7 +677,7 @@ export function buildScene(): SceneParts {
   scene.add(aimDots);
 
   const props = buildProps({ scene, mat, shadowed, pickable, anchor });
-  const mood = buildDeskExtras({ scene, mat, shadowed, pickable, anchor }, { window: windowLight, hemi, sun, fill }, props);
+  const mood = buildDeskExtras({ scene, mat, shadowed, pickable, anchor }, { window: windowLight, hemi, sun, fill, lamp: { light: lampLight, glass: lampGlass, filament: lampFilament } }, props);
   mood.apply();
 
   return { scene, sun, glow, pickables, anchors, lenses, stack, gameCups, ball, aimDots, makeCup, props, mood };

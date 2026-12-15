@@ -521,6 +521,7 @@ function activate(id: string) {
   else if (id === 'omino') { hop(props.omino); collect('omino'); }
   else if (id === 'macbook') { contact(); collect('contatto'); }
   else if (id === 'visore') enterXR();
+  else if (id === 'lampada') { parts.mood.toggle(); wake(1000); } // sera ↔ giorno
   else if (id === 'libri') {
     pullBook(props.books[4]);
     openSheet(`<p class="tag">${METODO.tag}</p><h2>${METODO.title}</h2><p>${METODO.body}</p>
