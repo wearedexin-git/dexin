@@ -48,7 +48,7 @@ export const SHELF = { x: 7.7, y: 3.75, w: 3.2, d: 1.9 }; // 10/12: più profond
 export const DESK_X0 = -4.6, DESK_X1 = 13.4; // 18 unità ≈ 2 m (prima 25, troppo lunga: sembrava una banchina)
 
 /** quanto il bicchiere blu rovesciato (e le sue palline) è stato spostato verso il bordo della scrivania */
-const FWD = 1.1;
+const FWD = 1.6; // 15/12: più avanti (era 1,1)
 
 export const CABINET = { seams: [-6.2, 0.35, 6.97, 13.4], knobs: [-0.25, 0.95, 12.8, 14.0], front: 0.4 };
 
@@ -140,8 +140,8 @@ function whiteboardTexture() {
     c.beginPath(); c.moveTo(196, 752); c.quadraticCurveTo(320, 744, 452, 750); c.stroke();
     c.beginPath(); c.moveTo(214, 768); c.quadraticCurveTo(330, 761, 440, 766); c.stroke();
     c.font = `300 46px "Marker Felt Thin", ${HAND}`;
-    c.fillText('ore', 572, 690);
-    c.fillText('12.00', 566, 742);
+    c.fillText('ore', 600, 690);
+    c.fillText('12.00', 594, 742);
   });
 }
 
@@ -407,10 +407,19 @@ export function buildScene(): SceneParts {
   const shelf = shadowed(new THREE.Mesh(new RoundedBoxGeometry(SHELF.w, 0.14, SHELF.d, 3, 0.04), oak), false);
   shelf.position.set(SHELF.x, SHELF.y, -2.6 + SHELF.d / 2);
   desk.add(shelf);
+  // staffe a L in acciaio grafite: braccio sotto la mensola, piastra sul muro e un puntone in diagonale (prima erano blocchi pieni)
+  const steel = mat(0x2d2e31, 0.4, { metalness: 0.5 });
+  const armD = SHELF.d * 0.72, plateH = 0.7, t = 0.06;
   for (const dx of [-1.1, 1.1]) {
-    const br = shadowed(new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.55, SHELF.d - 0.2), mat(0x2d2e31, 0.4, { metalness: 0.5 })), false);
-    br.position.set(SHELF.x + dx, SHELF.y - 0.35, -2.6 + (SHELF.d - 0.2) / 2 + 0.05);
-    desk.add(br);
+    const arm = new THREE.Mesh(new THREE.BoxGeometry(t, t, armD), steel);
+    arm.position.set(SHELF.x + dx, SHELF.y - 0.07 - t / 2, -2.6 + armD / 2);
+    const plate = new THREE.Mesh(new THREE.BoxGeometry(t, plateH, t), steel);
+    plate.position.set(SHELF.x + dx, SHELF.y - 0.07 - plateH / 2, -2.6 + t / 2);
+    const dz = armD * 0.7, dy = plateH * 0.85, len = Math.hypot(dz, dy);
+    const brace = new THREE.Mesh(new THREE.BoxGeometry(t * 0.8, len, t * 0.8), steel);
+    brace.position.set(SHELF.x + dx, SHELF.y - 0.07 - dy / 2, -2.6 + dz / 2);
+    brace.rotation.x = Math.atan2(dz, dy);
+    for (const m of [arm, plate, brace]) desk.add(shadowed(m, false));
   }
   // gambe: tubi sottili grigio chiaro, un po' rastremati, a coppie (davanti e dietro), con piastra sotto il piano, puntale e traversa
   const legH = -0.28 - FLOOR_Y;
@@ -515,7 +524,7 @@ export function buildScene(): SceneParts {
   /* Pila di bicchieri rossi in piedi (cliccandola si gioca), con una pallina in cima */
   const RED_STACK = { height: 1.25, n: 10, step: 0.1 };
   const stack = makeStack(PALETTE.red, 0xd9706c, RED_STACK.height, RED_STACK.n, RED_STACK.step);
-  stack.position.set(-2.89, 0, -1.84);
+  stack.position.set(-2.89, 0, -0.95); // 15/12: più avanti (era z -1,84)
   stack.name = 'pila';
   pickable(stack, 'beerpong');
   scene.add(stack);
@@ -533,20 +542,31 @@ export function buildScene(): SceneParts {
   scene.add(blue);
   const balls = new THREE.Group();
   balls.name = 'palline';
-  // le palline stanno accanto al bicchiere blu e lo seguono in avanti; l'ultima resta nella pila rossa
-  const FWD_BALLS = 9;
+  // 15/12: le palline escono dall'apertura della pila blu e rotolano sul piano, in una scia che si allarga;
+  // due sbucano dal bicchiere in cima alla pila rossa
   scene.add(balls);
   const ballMat = mat(PALETTE.orange, 0.62); // le palline da ping pong sono opache
   const ballGeo = new THREE.SphereGeometry(0.2, 24, 16);
-  [
-    [-1.0, 0.2, -0.12], [-0.62, 0.2, -0.28], [-0.92, 0.2, -0.52], [-1.28, 0.2, -0.46],
-    [-0.56, 0.2, 0.1], [-0.78, 0.2, -0.8], [-1.16, 0.2, -0.86],
-    [-0.83, 0.52, -0.33], // appoggiata sulle altre
-    [-1.62, 0.29, -0.03], // rimasta dentro l'apertura della pila blu
-    [-2.89, stackTop - 0.28, -1.84], // dentro il bicchiere in cima alla pila rossa
-  ].forEach(([x, y, z], i) => {
+  blue.updateMatrixWorld(true);
+  const axis = new THREE.Vector3(0, 1, 0).applyQuaternion(blue.quaternion).setY(0).normalize(); // verso l'apertura
+  const across = new THREE.Vector3(-axis.z, 0, axis.x);
+  const mouth = new THREE.Vector3(0, 1.25 + 10 * 0.085, 0).applyMatrix4(blue.matrixWorld);
+  const redAt = stack.position;
+  // [quanto è uscita lungo la pila, quanto di lato, altezza]
+  const spill: [number, number, number][] = [
+    [-0.25, 0.0, 0.29], // ancora dentro l'apertura
+    [0.32, 0.05, 0.2], [0.62, -0.32, 0.2], [0.72, 0.38, 0.2], [0.98, 0.02, 0.2],
+    [1.08, -0.4, 0.2], [1.28, 0.3, 0.2], // 15/12: raccolte vicino all'apertura, come prima
+    [0.78, 0.02, 0.55], // appoggiata sulle altre
+  ];
+  const spots = spill.map(([a, l, y]) => mouth.clone().addScaledVector(axis, a).addScaledVector(across, l).setY(y));
+  spots.push(
+    new THREE.Vector3(redAt.x - 0.2, stackTop - 0.06, redAt.z + 0.04), // sbucano dal bicchiere in cima alla pila rossa
+    new THREE.Vector3(redAt.x + 0.2, stackTop + 0.03, redAt.z - 0.03),
+  );
+  spots.forEach((v) => {
     const b = shadowed(new THREE.Mesh(ballGeo, ballMat));
-    b.position.set(x, y, i < FWD_BALLS ? z + FWD : z);
+    b.position.copy(v);
     pickable(b, 'beerpong');
     balls.add(b);
   });
@@ -607,21 +627,33 @@ export function buildScene(): SceneParts {
 
   /* Lavagna settimanale */
   const wb = new THREE.Group();
-  const frame = new THREE.Mesh(new THREE.BoxGeometry(2.5, 3.3, 0.14), new THREE.MeshStandardMaterial({ map: woodTexture(), roughness: 0.75 }));
-  const board = new THREE.Mesh(new THREE.PlaneGeometry(2.2, 3.0), new THREE.MeshPhysicalMaterial({ map: whiteboardTexture(), roughness: 0.3, clearcoat: 1, clearcoatRoughness: 0.08 }));
-  board.position.z = 0.075;
-  // pennarello bianco col tappo nero, poggiato sul ripiano
+  // cornice in legno a quattro listelli arrotondati, con il piano bianco un po' incassato e un fondo scuro dietro
+  const woodMat = new THREE.MeshStandardMaterial({ map: woodTexture(), roughness: 0.7 });
+  const frame = new THREE.Group();
+  const FW = 2.5, FH = 3.3, FB = 0.15, FD = 0.16;
+  const frameRail = (w: number, h: number, x: number, y: number) => { const m = new THREE.Mesh(new RoundedBoxGeometry(w, h, FD, 2, 0.035), woodMat); m.position.set(x, y, 0); frame.add(m); };
+  frameRail(FW, FB, 0, FH / 2 - FB / 2); frameRail(FW, FB, 0, -FH / 2 + FB / 2);
+  frameRail(FB, FH - 2 * FB + 0.02, -FW / 2 + FB / 2, 0); frameRail(FB, FH - 2 * FB + 0.02, FW / 2 - FB / 2, 0);
+  const backing = new THREE.Mesh(new THREE.BoxGeometry(FW - 0.1, FH - 0.1, 0.04), mat(0x8a8780, 0.8));
+  backing.position.z = -0.05;
+  frame.add(backing);
+  const board = new THREE.Mesh(new THREE.PlaneGeometry(FW - 2 * FB + 0.02, FH - 2 * FB + 0.02), new THREE.MeshPhysicalMaterial({ map: whiteboardTexture(), roughness: 0.3, clearcoat: 1, clearcoatRoughness: 0.08 }));
+  board.position.z = 0.035; // incassato rispetto ai listelli (che arrivano a 0,08)
+  // pennarello bianco col tappo nero e la clip, poggiato sul ripiano
   const marker = new THREE.Group();
-  const penBody = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, 0.7, 16), mat(0xf2f2f0, 0.35));
-  const penCap = new THREE.Mesh(new THREE.CylinderGeometry(0.062, 0.062, 0.24, 16), mat(0x151515, 0.35));
+  const penBody = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, 0.7, 20), mat(0xf2f2f0, 0.35));
+  const penBand = new THREE.Mesh(new THREE.CylinderGeometry(0.057, 0.057, 0.12, 20), mat(0x151515, 0.4));
+  penBand.position.y = -0.2;
+  const penCap = new THREE.Mesh(new RoundedBoxGeometry(0.13, 0.26, 0.13, 2, 0.05), mat(0x151515, 0.35));
   penCap.position.y = 0.46;
-  const penTip = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.05, 0.08, 12), mat(0x151515, 0.5));
-  penTip.position.y = -0.39;
-  penTip.rotation.x = Math.PI;
-  marker.add(penBody, penCap, penTip);
-  marker.rotation.z = -Math.PI / 2;
-  marker.position.set(0.55, -1.59, 0.12); // poggiato sul ripiano sotto la lavagna
-  const ledge = new THREE.Mesh(new THREE.BoxGeometry(2.3, 0.08, 0.3), new THREE.MeshStandardMaterial({ map: woodTexture(), roughness: 0.75 }));
+  const penClip = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.22, 0.02), mat(0x151515, 0.35));
+  penClip.position.set(0, 0.44, 0.075);
+  const penEnd = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.055, 0.05, 20), mat(0x151515, 0.4));
+  penEnd.position.y = -0.37;
+  marker.add(penBody, penBand, penCap, penClip, penEnd);
+  marker.rotation.set(0, 0, -Math.PI / 2);
+  marker.position.set(0.55, -1.585, 0.14); // poggiato sul ripiano sotto la lavagna
+  const ledge = new THREE.Mesh(new RoundedBoxGeometry(2.3, 0.08, 0.32, 2, 0.03), woodMat);
   ledge.position.set(0, -1.69, 0.12);
   wb.add(frame, board, ledge, marker);
   shadowed(wb);
@@ -636,8 +668,8 @@ export function buildScene(): SceneParts {
   /* Quaderno */
   const nbMats = [mat(0xeeeeee), mat(0xeeeeee), new THREE.MeshStandardMaterial({ map: notebookTexture(), roughness: 0.6 }), mat(PALETTE.navy), mat(0xeeeeee), mat(0xeeeeee)];
   const notebook = shadowed(new THREE.Mesh(new THREE.BoxGeometry(1.7, 0.16, 2.3), nbMats));
-  notebook.rotation.y = -0.5; // un po' di traverso, lasciato lì sulla scrivania
-  notebook.position.set(3.4, 0.08, 2.45); // davanti al MacBook, solo decorativo; 10/12: più in dentro (prima z 2,75 sporgeva dal bordo)
+  notebook.rotation.y = 0.35; // un po' di traverso, lasciato lì sulla scrivania
+  notebook.position.set(1.5, 0.08, 2.35); // solo decorativo; 15/12: davanti ai visori (prima davanti al MacBook, a x 3,4)
   notebook.scale.setScalar(0.8);
   notebook.name = 'quaderno';
   scene.add(notebook);

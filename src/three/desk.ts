@@ -28,7 +28,7 @@ export function buildDeskExtras(ctx: PropsCtx, L: DeskLights, props: Props): Moo
   scene.add(lampLight);
   /* Bigliettini sulla parete, tra la lavagna e il poster */
   const notes: [number, number, number, number, number][] = [
-    [4.5, 3.9, 0xf0d466, 0.08, 1], [5.55, 3.35, 0xeea6b6, -0.12, 2], [4.75, 2.85, 0x9fd6bc, 0.05, 3], [5.75, 4.3, 0xa7c6ee, 0.14, 4],
+    [3.95, 3.9, 0xf0d466, 0.08, 1], [5.0, 3.35, 0xeea6b6, -0.12, 2], [4.2, 2.85, 0x9fd6bc, 0.05, 3], [5.2, 4.3, 0xa7c6ee, 0.14, 4], // 11/12: spostati a sinistra di 0,55, staccati dalla mensola
   ];
   for (const [x, y, col, rz, seed] of notes) {
     const tex = canvasTexture(64, 64, (c) => {
@@ -36,8 +36,16 @@ export function buildDeskExtras(ctx: PropsCtx, L: DeskLights, props: Props): Moo
       c.strokeStyle = 'rgba(40,40,50,0.55)'; c.lineWidth = 2; c.lineCap = 'round';
       for (let i = 0; i < 3 + (seed % 2); i++) { c.beginPath(); c.moveTo(9, 15 + i * 12); c.lineTo(22 + ((seed * 13 + i * 17) % 30), 15 + i * 12 + (i % 2) * 2); c.stroke(); }
     }, 8);
-    const n = new THREE.Mesh(new THREE.PlaneGeometry(1.0, 1.0), new THREE.MeshStandardMaterial({ map: tex, roughness: 0.9 }));
-    n.position.set(x, y, -2.53);
+    // come un post-it vero: la striscia di colla in alto resta sul muro, il resto si stacca e si incurva in avanti verso il basso
+    const g = new THREE.PlaneGeometry(1.0, 1.0, 2, 12), pa = g.attributes.position as THREE.BufferAttribute;
+    const curl = 0.1 + (seed % 3) * 0.05;
+    for (let k = 0; k < pa.count; k++) {
+      const y = pa.getY(k), x = pa.getX(k), u = Math.max(0, (0.3 - y) / 0.8);
+      pa.setZ(k, curl * u * u + 0.03 * u * x * (seed % 2 ? 1 : -1));
+    }
+    g.computeVertexNormals();
+    const n = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ map: tex, roughness: 0.85, side: THREE.DoubleSide }));
+    n.position.set(x, y, -2.565);
     n.rotation.z = rz;
     add(n);
   }
@@ -70,7 +78,7 @@ export function buildDeskExtras(ctx: PropsCtx, L: DeskLights, props: Props): Moo
   const handle = new THREE.Mesh(new THREE.TubeGeometry(handleCurve, 40, 0.045, 12), ceramic);
   handle.scale.z = 1.35; // un po' piatto, come un manico vero
   mug.add(mugBody, coffee, handle);
-  mug.position.set(7.75, 0.0, 2.2); // appoggiata sulla scrivania
+  mug.position.set(8.75, 0.0, 2.45); // appoggiata sulla scrivania, a destra dell'iPad (11/12: prima a x 7,75 copriva l'angolo dello schermo)
   mug.rotation.y = -0.6;
   mug.name = 'tazza';
   add(mug);

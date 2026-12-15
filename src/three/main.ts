@@ -385,6 +385,11 @@ canvas.addEventListener('click', (e) => {
     const h = raycaster.intersectObjects(parts.pickables, false)[0];
     if (h?.uv && h.object.userData.screen === 'ipad' && padTouch(h.uv.x, h.uv.y)) { wake(800); return; }
   }
+  // sullo schermo del MacBook la cartella "CPPC" in alto a destra apre il sito in un'altra scheda (solo da vicino, nella zona Tech)
+  if (id === 'macbook' && mode === 'zone' && zone.id === 'tech') {
+    const h = raycaster.intersectObjects(parts.pickables, false)[0];
+    if (h?.uv && h.object.userData.screen === 'mac' && h.uv.x > 0.89 && h.uv.x < 0.99 && h.uv.y > 0.81 && h.uv.y < 0.945) { window.open(CPPC_URL, '_blank', 'noopener'); return; }
+  }
   if (id) activate(id);
 });
 onPadChange(() => wake(800));
@@ -625,6 +630,7 @@ function exitXR() {
 /* Contatti: raggiungibili in un clic da ovunque (pulsante "Contatti" in alto, o dal Menu) */
 
 const MAIL = 'hello@wearedexin.com';
+const CPPC_URL = 'https://cppc.it/';
 
 function contact(light = false) {
   if (light) { flash('green', 2500); collect('luce-verde'); } // solo dal semaforo conta come oggetto trovato
@@ -821,6 +827,7 @@ if (import.meta.env.DEV) {
         tick(0); draw(); placeLabels();
       },
       obj: (name: string) => scene.getObjectByName(name),
+      camera: () => camera,
       resetLift: () => lift.clear(),
       /** cattura a piena risoluzione (con la foto sovrapposta se mix > 0) e la invia al ricevitore locale */
       async snap(name: string, mix = 0, url = 'http://127.0.0.1:5199') {
