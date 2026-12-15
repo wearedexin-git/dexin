@@ -2,7 +2,7 @@
 
 Sito di Dexin, agenzia di UXE e comunicazione. È la scrivania dell'ufficio ricostruita in 3D con Three.js:
 oggetti cliccabili, zone tematiche, il minigioco beer pong e 6 collezionabili.
-Riferimento visivo: la foto IMG_6041 (`public/img/6041-2400.jpg`), con stessa inquadratura 3:2, parete bianca, poster e mobile bianco.
+Riferimento visivo: la foto IMG_6041 (`riferimenti/img/6041-2400.jpg`, fuori da `public/`: non va online), con stessa inquadratura 3:2, parete bianca, poster e mobile bianco.
 Riferimento per la costruzione e l'animazione degli oggetti: pradiplabs.dev (forme procedurali, ingresso da sinistra a destra).
 
 ## Regole (valgono per tutti gli agent)

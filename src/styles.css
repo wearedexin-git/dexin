@@ -115,6 +115,8 @@ button { font: inherit; color: inherit; cursor: pointer; }
   backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
 }
 .pill:hover { background: var(--ink); }
+#sound { display: inline-flex; align-items: center; justify-content: center; color: var(--paper); } /* 15/12 icona suoni */
+#sound svg { display: block; }
 .pill:focus-visible, .menu button:focus-visible { outline: 3px solid var(--paper); outline-offset: 2px; }
 .cta:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
 
@@ -142,6 +144,9 @@ button { font: inherit; color: inherit; cursor: pointer; }
   backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
 }
 .menu ul { list-style: none; margin: 0; padding: 0; }
+/* 15/12: dati della società in fondo al menu */
+.menu-legal { margin: 10px 16px 6px; padding-top: 10px; border-top: 1px solid rgba(255, 255, 255, .15); font-size: 11px; line-height: 1.5; opacity: .7; }
+.menu-legal a { color: inherit; }
 .menu button { display: block; width: 100%; text-align: left; padding: 10px 16px; border: 0; background: none; border-radius: 10px; font-weight: 600; }
 .menu button:hover { background: rgba(255, 255, 255, .1); }
 
@@ -165,6 +170,21 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .eggs { list-style: none; padding: 0; margin: 12px 0 16px; display: grid; gap: 6px; }
 .eggs li { padding: 8px 12px; border-radius: 10px; background: rgba(0, 0, 0, .05); color: #8a8a8a; }
 .eggs li.is-found { color: var(--ink); font-weight: 600; }
+/* 15/12: collezione con premio */
+.eggs li { display: flex; gap: 8px; align-items: baseline; }
+.eggs li .clue { color: #5f5f5f; font-size: 14px; line-height: 1.35; }
+.eggs .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+.eggs-bar { display: grid; grid-template-columns: repeat(6, 1fr); gap: 4px; margin: 4px 0 0; }
+.eggs-bar span { height: 6px; border-radius: 3px; background: rgba(0, 0, 0, .1); }
+.eggs-bar span.is-found { background: #d9a520; }
+#eggs-btn.is-complete { background: #f2c24b; color: #1a1a1a; border-color: #f2c24b; }
+.prize { position: relative; margin: 8px 0 16px; padding: 22px 22px 18px; border-radius: 6px; background: #fbf6e9; color: #2a2620;
+  box-shadow: 0 1px 0 rgba(0, 0, 0, .06), 0 10px 24px rgba(0, 0, 0, .12); transform: rotate(-1deg); font-size: 15px; line-height: 1.45; }
+.prize::after { content: '✦'; position: absolute; top: 12px; right: 14px; color: #d9a520; font-size: 22px; }
+.prize h2 { font-size: 22px; }
+.prize-code { display: inline-block; margin: 4px 0 14px !important; padding: 6px 14px; border: 2px dashed #d9a520; border-radius: 8px; font-weight: 800; letter-spacing: .12em; }
+.prize-sign { margin: 0 !important; font-style: italic; color: #6b6253; }
+.sheet a.cta { display: inline-block; text-decoration: none; }
 .form { display: grid; gap: 12px; margin-top: 8px; }
 .form label { display: grid; gap: 4px; font-size: 13px; font-weight: 600; }
 .form input, .form textarea { font: inherit; padding: 10px 12px; border-radius: 10px; border: 1px solid #cfcfcf; background: #fff; }
@@ -202,8 +222,67 @@ button { font: inherit; color: inherit; cursor: pointer; }
 @media (max-width: 600px) {
   .hotspot .label { font-size: 12px; padding: 5px 10px; }
   .hint { font-size: 12px; }
+  /* 15/12 fix ui: su telefono i pulsanti in alto stanno su una riga sola, senza andare a capo */
+  .hud { padding-left: 12px; padding-right: 12px; gap: 8px; }
+  .brand { font-size: 19px; padding: 4px 10px; flex: none; }
+  .hud-right { gap: 6px; min-width: 0; }
+  .hud .pill { padding: 8px 12px; font-size: 13px; white-space: nowrap; min-height: 40px; }
+  .hud #sound { padding: 8px 10px; }
+  /* tocchi più comodi col dito */
+  .foot3d .classico { min-height: 40px; padding: 10px 14px; display: inline-flex; align-items: center; }
+  .menu-legal { line-height: 2.1; }
+  .menu-legal a { display: inline-block; padding: 2px 0; }
 }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::after { animation: none !important; transition: none !important; }
 }
+
+/* ---------- 15/12 Effetto vetro (pulsanti, menu, pannelli) ----------
+   Vetro scuro e trasparente per i pulsanti e il menu (la scena si vede sfocata dietro),
+   vetro chiaro e luminoso per i pannelli. Il logo e i pulsanti principali restano pieni. */
+:root {
+  --glass: rgba(24, 24, 26, .5);
+  --glass-hover: rgba(24, 24, 26, .7);
+  --line: rgba(255, 255, 255, .26);
+  --glass-blur: blur(18px) saturate(170%);
+  --glass-shine: inset 0 1px 0 rgba(255, 255, 255, .22), 0 6px 20px rgba(0, 0, 0, .16);
+}
+.pill, .menu, .hint, .game-bar .score {
+  background: var(--glass); border: 1px solid var(--line); box-shadow: var(--glass-shine);
+  backdrop-filter: var(--glass-blur); -webkit-backdrop-filter: var(--glass-blur);
+}
+.pill { transition: background .2s, transform .2s; }
+.pill:hover { background: var(--glass-hover); }
+.pill:active { transform: scale(.97); }
+.menu { border-radius: 20px; }
+.menu button:hover { background: rgba(255, 255, 255, .14); }
+.pill.dark { background: var(--ink); border-color: var(--ink); box-shadow: none; }
+
+.sheet {
+  background: rgba(255, 255, 255, .74);
+  border: 1px solid rgba(255, 255, 255, .7);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .9), 0 30px 80px rgba(0, 0, 0, .3);
+  -webkit-backdrop-filter: blur(28px) saturate(180%); backdrop-filter: blur(28px) saturate(180%);
+}
+.sheet::backdrop { background: rgba(0, 0, 0, .28); backdrop-filter: blur(2px); }
+.sheet .close { background: rgba(0, 0, 0, .07); }
+.eggs li { background: rgba(255, 255, 255, .5); }
+.form input, .form textarea { background: rgba(255, 255, 255, .8); }
+
+/* chi ha chiesto meno trasparenze nel sistema vede le versioni piene */
+@media (prefers-reduced-transparency: reduce) {
+  :root { --glass: rgba(0, 0, 0, .82); --glass-hover: #000; }
+  .sheet { background: var(--paper); }
+}
+
+/* 15/12 chip col nome dell'oggetto sotto il mouse (vetro scuro, come i pulsanti) */
+.chip-hover {
+  position: fixed; left: 0; top: 0; z-index: 8; pointer-events: none;
+  padding: 6px 12px; border-radius: var(--radius); font-size: 13px; font-weight: 600; white-space: nowrap;
+  color: var(--paper); background: var(--glass); border: 1px solid var(--line); box-shadow: var(--glass-shine);
+  backdrop-filter: var(--glass-blur); -webkit-backdrop-filter: var(--glass-blur);
+  opacity: 0; transition: opacity .15s;
+}
+.chip-hover.is-on { opacity: 1; }
+@media (hover: none) { .chip-hover { display: none; } }

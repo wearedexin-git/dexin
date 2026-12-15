@@ -626,6 +626,8 @@ export function buildScene(): SceneParts {
   frame.add(backing);
   const board = new THREE.Mesh(new THREE.PlaneGeometry(FW - 2 * FB + 0.02, FH - 2 * FB + 0.02), new THREE.MeshPhysicalMaterial({ map: whiteboardTexture(), roughness: 0.3, clearcoat: 1, clearcoatRoughness: 0.08 }));
   board.position.z = 0.035; // incassato rispetto ai listelli (che arrivano a 0,08)
+  board.name = 'lavagna-piano'; // 15/12: il visitatore ci disegna sopra (lavagna.ts)
+  board.userData.screen = 'lavagna'; // come gli schermi di MacBook e iPad: main.ts porta la camera davanti e legge le UV
   // pennarello bianco col tappo nero e la clip, poggiato sul ripiano
   const marker = new THREE.Group();
   const penBody = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, 0.7, 20), mat(0xf2f2f0, 0.35));
@@ -672,7 +674,7 @@ export function buildScene(): SceneParts {
   const ball = shadowed(new THREE.Mesh(ballGeo, ballMat));
   ball.visible = false;
   scene.add(ball);
-  const aimDots = new THREE.InstancedMesh(new THREE.SphereGeometry(0.06, 10, 8), new THREE.MeshBasicMaterial({ color: 0x111111, transparent: true, opacity: 0.45 }), 10);
+  const aimDots = new THREE.InstancedMesh(new THREE.SphereGeometry(0.06, 10, 8), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.85 }), 18); // 15/12: 18 puntini bianchi (prima 10 grigi), mirino più chiaro
   aimDots.visible = false;
   scene.add(aimDots);
 

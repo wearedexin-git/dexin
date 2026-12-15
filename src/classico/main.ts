@@ -1,6 +1,7 @@
 import '@fontsource/inter/latin-400.css';
 import '@fontsource/inter/latin-900.css';
-import '@fontsource/rethink-sans/latin-800-italic.css';
+import '@fontsource/inter/latin-900-italic.css';
+import '@fontsource/rethink-sans/latin-800.css';
 import './classico.css';
 import { renderPage } from './render';
 
@@ -43,6 +44,18 @@ const spy = new IntersectionObserver(
   { rootMargin: '-45% 0px -45% 0px' },
 );
 document.querySelectorAll('[data-nav]').forEach((el) => spy.observe(el));
+
+// Barra di avanzamento in basso e pulsante "torna su" (nascosto sulla prima schermata)
+const bar = document.querySelector<HTMLElement>('.progress');
+const up = document.querySelector<HTMLElement>('.up');
+const onScroll = () => {
+  const max = document.documentElement.scrollHeight - innerHeight;
+  bar?.style.setProperty('--p', String(max > 0 ? Math.min(1, scrollY / max) : 0));
+  if (up) { const off = scrollY < innerHeight * 0.5; up.classList.toggle('off', off); up.tabIndex = off ? -1 : 0; up.toggleAttribute('aria-hidden', off); }
+};
+addEventListener('scroll', onScroll, { passive: true });
+addEventListener('resize', onScroll);
+onScroll();
 
 // Il link "Salta al contenuto" porta il focus nel main
 document.querySelector('.skip')!.addEventListener('click', () => {

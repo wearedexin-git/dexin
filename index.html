@@ -6,6 +6,21 @@
     <title>Dexin — UXE &amp; comunicazione</title>
     <meta name="description" content="Dexin è uno studio di UX engineering e comunicazione. Esplora la nostra scrivania in 3D." />
     <meta name="theme-color" content="#000000" />
+    <link rel="canonical" href="https://wearedexin.com/" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <!-- anteprima quando il link si condivide (WhatsApp, LinkedIn, Facebook, X...) -->
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Dexin" />
+    <meta property="og:url" content="https://wearedexin.com/" />
+    <meta property="og:title" content="Dexin — Human Intelligence. Multiplied." />
+    <meta property="og:description" content="Dexin è uno studio di UX engineering e comunicazione. Esplora la nostra scrivania in 3D." />
+    <meta property="og:image" content="https://wearedexin.com/og.jpg" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="La scrivania di Dexin in 3D" />
+    <meta property="og:locale" content="it_IT" />
+    <meta name="twitter:card" content="summary_large_image" />
     <link rel="stylesheet" href="/src/styles.css" />
     <link rel="stylesheet" href="/src/three/three.css" />
     <noscript><style>.loader{display:none!important}</style></noscript>
@@ -31,14 +46,15 @@
     <!-- Navigazione classica: sempre disponibile, accessibile da tastiera e lettori di schermo -->
     <nav class="menu" id="menu" hidden>
       <ul id="menu-list">
-        <li><button data-zone="hub">Tutta la scrivania</button></li>
-        <li><button data-zone="gioco">Gioco &amp; contatti</button></li>
-        <li><button data-zone="processo">Processo</button></li>
-        <li><button data-zone="tech">Tech &amp; XR</button></li>
-        <li><button data-zone="team">Team &amp; metodo</button></li>
-        <li><button data-zone="casestudy">Case study</button></li>
-        <li><button data-action="contact">Contattaci</button></li>
+        <!-- 15/12: voci collegate agli oggetti (poster, visori, Mac, personaggi) -->
+        <li><button data-zone="casestudy">Cosa facciamo</button></li>
+        <li><button data-object="visore">Esperienze phygital</button></li>
+        <li><button data-object="macbook">Contattaci</button></li>
+        <li><button data-zone="team">Team</button></li>
       </ul>
+      <!-- dati della società (obbligatori sul sito) e informativa privacy -->
+      <p class="menu-legal">Dexin S.r.l · P.IVA e C.F. 11034001211<br />Via Salvador Dalì 7, 80126 Napoli<br /><a href="mailto:hello@wearedexin.com">hello@wearedexin.com</a> · <a href="/privacy.html">Privacy</a><br />
+        <a href="https://www.instagram.com/dexin.media/" target="_blank" rel="noopener">Instagram</a> · <a href="https://www.linkedin.com/company/dexin-media/" target="_blank" rel="noopener">LinkedIn</a> · <a href="https://www.youtube.com/@dexin_media" target="_blank" rel="noopener">YouTube</a> · <a href="https://www.tiktok.com/@dexin.media" target="_blank" rel="noopener">TikTok</a></p>
     </nav>
 
     <button class="pill back" id="back" hidden>← Torna alla scrivania</button>

@@ -1,11 +1,13 @@
 // Rendering da "foto di prodotto": occlusione ambientale (il buio morbido dove gli oggetti si toccano),
 // antialiasing e una leggera correzione colore con vignettatura.
 // Sui dispositivi touch l'occlusione è spenta per tenere alta la fluidità.
+// 15/12 prestazioni: il codice dell'occlusione si scarica a parte (i telefoni non lo scaricano mai)
+// e si può spegnere al volo se il computer fatica (qualità automatica in main.ts).
 
 import * as THREE from 'three';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
-import { GTAOPass } from 'three/examples/jsm/postprocessing/GTAOPass.js';
+import type { GTAOPass } from 'three/examples/jsm/postprocessing/GTAOPass.js';
 import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 
@@ -43,7 +45,8 @@ export function createPost(renderer: THREE.WebGLRenderer, scene: THREE.Scene, ca
   composer.addPass(new RenderPass(scene, camera));
 
   let ao: GTAOPass | null = null;
-  if (hq) {
+  let aoOn = true;
+  const ready: Promise<void> = !hq ? Promise.resolve() : import('three/examples/jsm/postprocessing/GTAOPass.js').then(({ GTAOPass }) => {
     ao = new GTAOPass(scene, camera, 1, 1);
     ao.updateGtaoMaterial({ radius: 0.4, distanceExponent: 2, thickness: 0.2, scale: 1, samples: 16, distanceFallOff: 0.6 });
     ao.updatePdMaterial({ lumaPhi: 10, depthPhi: 2, normalPhi: 3, radius: 7, rings: 2, samples: 16 });
@@ -51,17 +54,22 @@ export function createPost(renderer: THREE.WebGLRenderer, scene: THREE.Scene, ca
     // l'occlusione è un effetto morbido: calcolarla a metà risoluzione non si vede, ma costa un quarto
     const full = ao.setSize.bind(ao);
     ao.setSize = (w: number, h: number) => full(Math.ceil(w / 2), Math.ceil(h / 2));
-    composer.addPass(ao);
-  }
+    ao.enabled = aoOn;
+    composer.insertPass(ao, 1); // subito dopo la scena, prima di colore e uscita: stesso ordine di prima
+  }).catch(() => { /* senza occlusione il sito funziona lo stesso */ });
   composer.addPass(new ShaderPass(GradeShader));
   composer.addPass(new OutputPass()); // tone mapping + sRGB
 
   return {
     hq,
+    /** si risolve quando l'occlusione (se serve) è pronta */
+    ready,
     render: () => composer.render(),
     setSize(w: number, h: number) {
       composer.setPixelRatio(renderer.getPixelRatio());
       composer.setSize(w, h);
     },
+    /** accende/spegne l'occlusione (qualità automatica) */
+    setAO(on: boolean) { aoOn = on; if (ao) ao.enabled = on; },
   };
 }

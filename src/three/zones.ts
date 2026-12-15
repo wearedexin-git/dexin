@@ -16,6 +16,8 @@ export interface Zone {
   spanPortrait: number;
   /** direzione da cui guarda la camera (default: dall'alto a sinistra, come nella foto) */
   dir?: THREE.Vector3;
+  /** direzione della camera su telefono in verticale, se diversa */
+  dirPortrait?: THREE.Vector3;
   /** camera fissa (posizione, punto guardato, campo verticale a 16:9), usata sugli schermi orizzontali */
   photo?: { pos: THREE.Vector3; look: THREE.Vector3; vfov: number };
   /** in verticale si può trascinare in orizzontale entro questi limiti di x */
@@ -28,7 +30,7 @@ export interface Zone {
 
 const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
 
-export const DEFAULT_DIR = V(-0.24, 0.42, 1).normalize();
+export const DEFAULT_DIR = V(0, 0.3, 1).normalize(); // 15/12: zone viste di faccia (prima V(-0.24, 0.42, 1), di tre quarti da sinistra)
 
 export const zones: Record<ZoneId, Zone> = {
   hub: {
@@ -40,15 +42,17 @@ export const zones: Record<ZoneId, Zone> = {
     // (spostata in avanti e un po' stretta). Prima: pos V(-2.6, 18.4, 16.4), look V(4.2, 3.4, -0.4), vfov 34.1
     // 9/12: scelta dell'utente, scrivania vista di fronte e più vicina, con i due poster interi. Prima: pos V(-3.05, 19.94, 14.84), look V(3.75, 4.94, -1.96), vfov 33
     photo: { pos: V(3.6, 10.5, 22.5), look: V(4.6, 4.2, -1.6), vfov: 29.5 },
-    look: V(3.5, 3.0, -1.2), lookPortrait: V(-2.3, 5.4, -1.2),
-    span: 22, spanPortrait: 10.75, panPortrait: [-4, 12],
+    // 15/12: sul telefono come nella reference (pradiplabs.dev): tutta la scrivania nel quadro, vista dall'alto e di sbieco
+    // da sinistra, senza trascinare. Prima: di faccia, lookPortrait V(4.6, 3.6, -1.2), spanPortrait 12.5, panPortrait [-2, 11.5]
+    look: V(3.5, 3.0, -1.2), lookPortrait: V(4.4, 1.6, 0.4), dirPortrait: V(-0.8, 1.25, 1).normalize(),
+    span: 22, spanPortrait: 17,
     labels: [],
   },
   gioco: {
     id: 'gioco', title: 'Gioco & contatti',
     look: V(-1.85, 0.6, -1.4), lookPortrait: V(-1.75, 0.5, -1.4),
     span: 10, spanPortrait: 6.4,
-    labels: ['light-red', 'light-yellow', 'light-green', 'beerpong'],
+    labels: ['beerpong'], // 15/12: il semaforo è solo decorativo (cambia luce al passaggio del mouse)
     hubLabel: true,
   },
   processo: {
@@ -70,7 +74,7 @@ export const zones: Record<ZoneId, Zone> = {
     hubLabel: true,
   },
   casestudy: {
-    id: 'casestudy', title: 'Case study',
+    id: 'casestudy', title: 'Cosa facciamo', // 15/12: dal PDF di presentazione (prima "Case study"; niente clienti, per scelta)
     look: V(3.15, 8.3, -2.6), lookPortrait: V(-1.95, 8.2, -2.6),
     span: 15, spanPortrait: 5.5, panPortrait: [-1.95, 8.25],
     dir: V(0, 0.06, 1).normalize(),
@@ -81,7 +85,7 @@ export const zones: Record<ZoneId, Zone> = {
 
 /** a quale zona appartiene un oggetto cliccabile */
 export const objectZone: Record<string, ZoneId> = {
-  'light-red': 'gioco', 'light-yellow': 'gioco', 'light-green': 'gioco', beerpong: 'gioco',
+  beerpong: 'gioco',
   lavagna: 'processo',
   visore: 'tech', macbook: 'tech', ipad: 'tech',
   'persona-1': 'team', 'persona-2': 'team', 'persona-3': 'team', libri: 'team', divano: 'team', omino: 'team', alieno: 'team',
@@ -92,18 +96,15 @@ export const objectZone: Record<string, ZoneId> = {
 export const instant = new Set(['alieno', 'omino']);
 
 export const LABELS: Record<string, string> = {
-  'light-red': 'Non oggi',
-  'light-yellow': 'Ti sfido',
-  'light-green': 'Parliamo',
   beerpong: 'Beer pong',
-  lavagna: 'Il processo',
+  lavagna: 'Lascia un segno',
   macbook: 'Scrivici',
   ipad: 'Musica',
   visore: 'Indossa il visore',
-  'persona-1': 'Chi è?',
-  'persona-2': 'Chi è?',
-  'persona-3': 'Chi è?',
+  'persona-1': 'Team',
+  'persona-2': 'Team',
+  'persona-3': 'Team',
   libri: 'Il nostro metodo',
-  'poster-margarita': 'Ricetta n. 1',
-  'poster-macchiato': 'Ricetta n. 2',
+  'poster-margarita': 'Cosa facciamo',
+  'poster-macchiato': 'Cosa facciamo',
 };

@@ -3,10 +3,11 @@ import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment
 import { buildScene, type LightId } from './scene';
 import type { BeerPong } from './game'; // il gioco si scarica solo quando qualcuno lo avvia
 import { DEFAULT_DIR, instant, LABELS, objectZone, zones, type Zone, type ZoneId } from './zones';
-import { collectibles, INFO, METODO, QUIZ } from './content';
+import { collectibles, INFO, METODO, PRIZE, QUIZ } from './content';
 import { createPost } from './post';
 import { createIntro } from './intro';
 import { onPadChange, padStop, padTouch } from './devices';
+import { isMuted, mountSoundButton, onSoundChange, sounds } from './sounds';
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const canvas = $<HTMLCanvasElement>('gl');
@@ -30,30 +31,44 @@ document.head.append(Object.assign(document.createElement('style'), { textConten
 .hint{bottom:max(52px,calc(env(safe-area-inset-bottom) + 36px))}
 .classico{position:fixed;z-index:9;right:16px;bottom:max(16px,env(safe-area-inset-bottom));font-size:12px;padding:6px 12px;opacity:.8}
 .classico:hover,.classico:focus-visible{opacity:1}
-.game-bar:not([hidden])~.classico{display:none}
+.game-bar:not([hidden])~footer .classico{display:none}
 #labels .label3d{opacity:0;pointer-events:none;transition:opacity .4s}
 #labels .label3d.cue{opacity:1}
 #labels .label3d.cue .text{background:var(--paper);color:var(--ink)}
 @media(prefers-reduced-motion:reduce){.label3d.cue .dot::after{animation:none}}
 #labels .label3d:focus-visible{opacity:1}
+.rules{margin:0 0 12px;padding-left:20px;display:grid;gap:8px}
+.sheet .small{font-size:13px;opacity:.7}
+.hud,.classico{transition:opacity .3s}
+body.is-focus .hud,body.is-focus .classico{opacity:0;pointer-events:none}
+body.is-focus .back{top:max(16px,env(safe-area-inset-top));bottom:auto}
 @media(max-width:420px){.brand{font-size:18px}.hud .pill{padding:8px 11px}}` }));
-document.body.append(Object.assign(document.createElement('a'), { className: 'pill classico', href: 'classico.html', textContent: 'Versione classica' }));
+// 15/12: dentro un <footer>, così i lettori di schermo lo trovano tra le zone della pagina
+document.body.append(Object.assign(document.createElement('footer'), { className: 'foot3d' }));
+document.querySelector('.foot3d')!.append(Object.assign(document.createElement('a'), { className: 'pill classico', href: '/classico.html', textContent: 'Versione classica' }));
 
 /* ---------- Renderer: qualità piena, ma solo quando serve ---------- */
 
 const renderer = (() => {
-  try { return new THREE.WebGLRenderer({ canvas, antialias: devicePixelRatio < 2, powerPreference: 'high-performance' }); }
-  catch { location.replace('classico.html'); throw new Error('WebGL non disponibile'); } // senza 3D si passa alla versione classica
+  // 15/12: niente antialiasing sulla finestra: la scena passa sempre dalla tela intermedia di post.ts, che ha già l'antialiasing 4×
+  // (quello della finestra lavorava a vuoto e occupava memoria video)
+  try { return new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' }); }
+  catch { location.replace('/classico.html'); throw new Error('WebGL non disponibile'); } // senza 3D si passa alla versione classica
 })();
 renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5)); // con l'antialiasing 1,5× è indistinguibile da 2×, e costa la metà
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFShadowMap; // in questa versione di three è già filtrata (morbida)
+// 15/12 prestazioni: le ombre non si ricalcolano a ogni fotogramma, ma solo quando qualcosa che fa ombra si muove (vedi draw)
+renderer.shadowMap.autoUpdate = false;
 renderer.toneMapping = THREE.NeutralToneMapping; // colori fedeli, bianchi puliti
 renderer.toneMappingExposure = 1.0;
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 
 const parts = buildScene();
 const { scene, props } = parts;
+const chair = scene.getObjectByName('sedia')!;
+// 15/12: la sedia si vede solo nella vista d'insieme su schermi orizzontali: sul telefono, con la camera di faccia, copriva mezza scrivania
+const showChair = () => { chair.visible = mode === 'hub' && !focus && innerWidth >= innerHeight; };
 
 // riflessi realistici: una stanza virtuale illumina e si riflette su plastica, vetro e vinile
 const pmrem = new THREE.PMREMGenerator(renderer);
@@ -109,7 +124,29 @@ for (let i = parts.pickables.length - 1; i >= 0; i--) if (isHidden(parts.pickabl
 
 const camera = new THREE.PerspectiveCamera(30, 1, 0.1, 150);
 const post = createPost(renderer, scene, camera);
-const draw = () => post.render();
+
+/* 15/12 prestazioni: ombre calcolate solo quando servono.
+ * La scrivania è quasi sempre ferma e il sole non si muove: la mappa delle ombre resta valida finché nessun oggetto
+ * che fa ombra si sposta, ruota, cambia scala o compare/scompare. Una "firma" delle loro posizioni lo dice a colpo sicuro
+ * (costa pochi microsecondi), senza dover segnalare a mano ogni animazione. Muovere solo la camera non rifà le ombre. */
+let shadowSig = NaN;
+function shadowSignature() {
+  scene.updateMatrixWorld();
+  let s = 0, n = 0;
+  scene.traverseVisible((o) => {
+    if (!(o as THREE.Mesh).isMesh || !o.castShadow) return;
+    n++;
+    const e = o.matrixWorld.elements, w = 1 + n * 0.0137;
+    for (let k = 0; k < 16; k++) s += e[k] * (k + 1) * w;
+    if ((o as THREE.InstancedMesh).isInstancedMesh) { const a = (o as THREE.InstancedMesh).instanceMatrix.array; for (let k = 0; k < a.length; k += 5) s += a[k] * w; }
+  });
+  return s + n * 7.31;
+}
+function draw() {
+  const sig = shadowSignature();
+  if (sig !== shadowSig) { shadowSig = sig; renderer.shadowMap.needsUpdate = true; }
+  post.render();
+}
 
 /* ---------- Stato ---------- */
 
@@ -123,6 +160,45 @@ const pan: Partial<Record<ZoneId, number>> = {};
 type Pose = { pos: THREE.Vector3; look: THREE.Vector3; fov: number };
 
 /** inquadratura che fa stare la zona nello schermo, qualunque sia il formato */
+/* 15/12: come nella reference (pradiplabs.dev): un clic su MacBook o iPad porta la camera dritta davanti allo schermo,
+   che riempie quasi tutta la finestra; da lì lo schermo si usa. "Torna alla scrivania" o Esc riportano alla vista d'insieme */
+type Screen = 'mac' | 'ipad' | 'lavagna'; // 15/12: anche la lavagna, per disegnarci sopra
+let focus: Screen | null = null;
+function screenPose(kind: Screen): Pose {
+  const mesh = parts.pickables.find((m) => m.userData.screen === kind) as THREE.Mesh;
+  mesh.updateWorldMatrix(true, false);
+  mesh.geometry.computeBoundingBox();
+  const box = mesh.geometry.boundingBox!;
+  const center = box.getCenter(new THREE.Vector3()).applyMatrix4(mesh.matrixWorld);
+  const scale = new THREE.Vector3().setFromMatrixScale(mesh.matrixWorld);
+  const w = (box.max.x - box.min.x) * scale.x, h = (box.max.y - box.min.y) * scale.y;
+  const normal = new THREE.Vector3(0, 0, 1).transformDirection(mesh.matrixWorld);
+  const aspect = innerWidth / innerHeight;
+  const fov = aspect < 1 ? 40 : 30;
+  const t = Math.tan(THREE.MathUtils.degToRad(fov / 2));
+  const fill = kind === 'lavagna' ? (aspect < 1 ? 0.9 : 0.76) : aspect < 1 ? 0.98 : 0.88; // sul telefono quasi da bordo a bordo, come nella reference // lo schermo occupa ~90% della finestra, con un filo di cornice attorno
+  const dist = Math.max(h / fill / 2 / t, w / fill / 2 / (t * aspect));
+  if (kind === 'lavagna') center.y -= h * 0.07; // la lavagna sta un po' più in alto: sotto c'è spazio per gli strumenti
+  return { pos: center.clone().addScaledVector(normal, dist), look: center, fov };
+}
+
+function focusScreen(kind: Screen) {
+  if (mode === 'game' || mode === 'xr') return;
+  if (kind !== 'ipad') padStop();
+  zone = kind === 'lavagna' ? zones.processo : zones.tech;
+  mode = 'zone';
+  focus = kind;
+  setMenu(false);
+  setHovered(null);
+  cueOff();
+  backBtn.hidden = false;
+  chair.visible = false;
+  document.body.classList.add('is-focus'); // come nella reference: davanti allo schermo resta solo "Torna alla scrivania", in alto
+  document.title = `${kind === 'mac' ? 'MacBook' : kind === 'ipad' ? 'iPad' : 'Lavagna'} — Dexin`;
+  rig.parallaxTarget.set(0, 0);
+  flyTo(screenPose(kind), 1.1, kind === 'lavagna' ? () => { if (focus === 'lavagna') startLavagna(); } : undefined);
+}
+
 function poseFor(z: Zone): Pose {
   const aspect = innerWidth / innerHeight;
   const vertical = aspect < 1;
@@ -140,7 +216,8 @@ function poseFor(z: Zone): Pose {
   const look = (vertical && z.lookPortrait ? z.lookPortrait : z.look).clone();
   if (vertical && z.panPortrait && pan[z.id] !== undefined) look.x = pan[z.id]!;
   const dist = Math.max(span / 2 / (v * aspect), (span * 0.5) / 2 / v);
-  return { pos: look.clone().addScaledVector(z.dir ?? DEFAULT_DIR, dist), look, fov };
+  const dir = (vertical && z.dirPortrait) || z.dir || DEFAULT_DIR;
+  return { pos: look.clone().addScaledVector(dir, dist), look, fov };
 }
 
 const rig = {
@@ -166,11 +243,12 @@ function setFov(fov: number) {
 function snapTo(p: Pose) { rig.pos.copy(p.pos); rig.look.copy(p.look); setFov(p.fov); }
 
 function resize() {
+  showChair();
   renderer.setSize(innerWidth, innerHeight, false);
   post.setSize(innerWidth, innerHeight);
   camera.aspect = innerWidth / innerHeight;
   camera.updateProjectionMatrix();
-  if ((mode === 'hub' || mode === 'zone') && !rig.tween) snapTo(poseFor(zone));
+  if ((mode === 'hub' || mode === 'zone') && !rig.tween) snapTo(focus ? screenPose(focus) : poseFor(zone));
   wake();
 }
 
@@ -178,13 +256,61 @@ function resize() {
  * Disegna solo mentre qualcosa si muove; a scena ferma la GPU riposa.
  */
 
+/* 15/12 prestazioni: qualità automatica.
+ * Mentre la scena si muove si misura il tempo tra un fotogramma e l'altro. Se il computer fatica davvero
+ * (metà dei fotogrammi oltre i 40 ms, cioè sotto i 25 al secondo: i 30 al secondo del "risparmio energia" vanno bene) si scende di un gradino, uno alla volta:
+ * 1) via l'occlusione morbida, 2) risoluzione 1×, 3) ombre a 1024. Sui computer che ce la fanno non cambia niente.
+ * Si torna indietro solo ricaricando la pagina; il livello vale per la visita (sessionStorage). */
+const quality = (() => {
+  const KEY = 'dexin3d-qualita';
+  let level = 0;
+  let samples: number[] = [];
+  let cooldown = 0;
+  let frozen = false;
+  const apply = () => {
+    post.setAO(level < 1);
+    const pr = level >= 2 ? 1 : Math.min(devicePixelRatio, 1.5);
+    if (renderer.getPixelRatio() !== pr) { renderer.setPixelRatio(pr); post.setSize(innerWidth, innerHeight); }
+    const size = level >= 3 ? 1024 : 2048;
+    if (parts.sun.shadow.mapSize.x !== size) {
+      parts.sun.shadow.mapSize.set(size, size);
+      parts.sun.shadow.map?.dispose();
+      parts.sun.shadow.map = null;
+      shadowSig = NaN;
+    }
+  };
+  try { level = Math.min(3, Number(sessionStorage.getItem(KEY)) || 0); } catch { /* ignora */ }
+  return {
+    get level() { return level; },
+    apply,
+    /** solo per i test in sviluppo: fissa il livello e ferma la misura */
+    force(n: number) { level = n; frozen = true; apply(); },
+      restart() { cooldown = Math.max(cooldown, 1); }, // il primo intervallo dopo una pausa non conta; le misure si sommano tra un movimento e l'altro
+    sample(ms: number) {
+      if (frozen || level >= 3 || !entrance.done || mode === 'xr') return;
+      if (cooldown > 0) { cooldown--; return; } // i primi fotogrammi dopo una pausa o un cambio di livello non sono rappresentativi
+      samples.push(ms);
+      if (samples.length < 45) return;
+      const sorted = [...samples].sort((a, b) => a - b);
+      samples = [];
+      if (sorted[22] > 40) {
+        level++;
+        try { sessionStorage.setItem(KEY, String(level)); } catch { /* ignora */ }
+        apply();
+        cooldown = 30;
+      }
+    },
+  };
+})();
+
 let running = false;
 let awakeUntil = 0;
 let last = 0;
 
+let warmed = false; // finché la grafica si prepara (warmUp) non si disegna: un disegno a metà compilerebbe tutto in un colpo, bloccando la pagina
 function wake(ms = 400) {
   awakeUntil = Math.max(awakeUntil, performance.now() + ms);
-  if (!running) { running = true; last = performance.now(); requestAnimationFrame(frame); }
+  if (!running && warmed) { running = true; last = performance.now(); quality.restart(); requestAnimationFrame(frame); }
 }
 
 const ease = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
@@ -192,7 +318,9 @@ const damp = (a: number, b: number, k: number, dt: number) => a + (b - a) * (1 -
 
 function frame(now: number) {
   const dt = Math.min(0.05, (now - last) / 1000);
+  quality.sample(now - last);
   last = now;
+  if (pendingHover) { const p = pendingHover; pendingHover = null; if (entrance.done && (mode === 'hub' || mode === 'zone') && !focus) setHovered(pick(p)); }
   const busy = tick(dt);
   draw();
   placeLabels();
@@ -229,8 +357,8 @@ function tick(dt: number) {
   rig.parallax.y = damp(rig.parallax.y, rig.parallaxTarget.y, 4, dt);
   if (rig.parallax.distanceTo(rig.parallaxTarget) > 0.001) busy = true;
   camera.position.copy(rig.pos);
-  if (mode === 'hub' || mode === 'zone') {
-    const k = mode === 'hub' ? 1.6 : 0.8;
+  if (((mode === 'hub' || mode === 'zone') && !focus) || (mode === 'xr' && xrLook)) {
+    const k = mode === 'hub' ? 1.6 : mode === 'xr' ? 2.6 : 0.8; // 15/12: col visore ci si guarda intorno
     camera.position.add(new THREE.Vector3(rig.parallax.x * k, -rig.parallax.y * k * 0.5, 0));
   }
   camera.lookAt(rig.look);
@@ -238,31 +366,42 @@ function tick(dt: number) {
   for (const a of anims) { if (a(dt)) busy = true; else anims.delete(a); }
   busy = updateLenses(dt) || busy;
   busy = updateHover(dt) || busy;
-  busy = entrance.update(dt) || busy;
+  if (!entrance.done) { busy = entrance.update(dt) || busy; lampIntro(); }
   busy = parts.mood.idle(dt) || busy;
   busy = !!game?.update(dt) || busy;
   return busy;
 }
 
 // ogni tanto un piccolo gesto (pianta, alieno, teste, luce calda): la scena è viva, ma a riposo la GPU riposa
-if (!reduceMotion) setInterval(() => { if (document.visibilityState === 'visible' && (mode === 'hub' || mode === 'zone')) { parts.mood.pulse(); wake(3000); } }, 7000);
+// 15/12 prestazioni: solo se il visitatore ha usato la pagina negli ultimi 30 s; altrimenti la scena resta ferma e il computer riposa
+let lastInput = performance.now();
+for (const ev of ['pointermove', 'pointerdown', 'keydown', 'wheel', 'touchstart']) addEventListener(ev, () => { lastInput = performance.now(); }, { passive: true });
+if (!reduceMotion) setInterval(() => {
+  if (document.visibilityState === 'visible' && performance.now() - lastInput < 30000 && (mode === 'hub' || mode === 'zone')) { parts.mood.pulse(); wake(3000); }
+}, 7000);
 
 /* ---------- Navigazione tra le zone ---------- */
 
-function goZone(id: ZoneId) {
+function goZone(id: ZoneId, then?: () => void) {
   if (mode === 'game' || mode === 'xr') return;
   const z = zones[id];
   if (id !== 'tech') padStop();
   zone = z;
+  if (focus === 'lavagna') stopLavagna();
+  focus = null;
+  document.body.classList.remove('is-focus');
   mode = id === 'hub' ? 'hub' : 'zone';
   setMenu(false);
   setHovered(null);
   cueOff();
   backBtn.hidden = id === 'hub';
+  // 15/12: nelle zone (ora viste di faccia, più basse) la sedia copriva il bordo della scrivania: si vede solo dalla vista d'insieme
+  showChair();
   document.title = id === 'hub' ? 'Dexin — UXE & comunicazione' : `${z.title} — Dexin`;
   history.replaceState(null, '', location.pathname + location.search + (id === 'hub' ? '' : `#${id}`));
   flyTo(poseFor(z), id === 'hub' ? 1.4 : 1.2, () => {
     // prima volta in una zona: l'etichetta dell'oggetto principale si accende per un attimo
+    if (then) { guide = false; then(); return; } // 15/12: arrivati, si apre subito il pannello dell'oggetto cliccato
     if (guide && id !== 'hub') { guide = false; cue(MAIN[id as string]); }
   });
 }
@@ -301,6 +440,7 @@ function flash(id: LightId, hold = 1400) {
 /* ---------- Puntamento, hover e trascinamento ---------- */
 
 const raycaster = new THREE.Raycaster();
+let pendingHover: { clientX: number; clientY: number } | null = null;
 const pointer = new THREE.Vector2();
 const lift = new Map<THREE.Object3D, { base: number; v: number }>();
 const LIFTABLE = ['beerpong', 'lavagna', 'visore', 'persona-1', 'persona-2', 'persona-3'];
@@ -316,10 +456,20 @@ function rootOf(id: string) {
   return (parts.pickables.find((m) => m.userData.id === id)?.userData.root as THREE.Object3D | undefined) ?? null;
 }
 
+// 15/12: chip col nome dell'oggetto che segue il mouse (solo col mouse; sul telefono ci sono le etichette)
+const CHIP: Record<string, string> = { ...LABELS, lampada: 'Sera o giorno?' };
+const chip = Object.assign(document.createElement('div'), { className: 'chip-hover' });
+chip.setAttribute('aria-hidden', 'true');
+document.body.append(chip);
+function moveChip(x: number, y: number) { chip.style.transform = `translate(${x + 16}px, ${y + 18}px)`; }
+
 function setHovered(id: string | null) {
   if (id === hovered) return;
   hovered = id;
-  canvas.style.cursor = id ? 'pointer' : '';
+  canvas.style.cursor = id && !id.startsWith('light-') ? 'pointer' : '';
+  const name = id && !focus && (mode === 'hub' || mode === 'zone') ? CHIP[id] : undefined;
+  if (name) chip.textContent = name;
+  chip.classList.toggle('is-on', !!name);
   const hotZone = mode === 'hub' && id ? objectZone[id] : null;
   labelEls.forEach((l) => l.classList.toggle('is-hot', l.dataset.id === id || (!!hotZone && l.dataset.id === `zone:${hotZone}`)));
   wake();
@@ -345,6 +495,7 @@ function updateHover(dt: number) {
 // trascinamento orizzontale in verticale (telefono): si scorre lungo la scrivania
 let drag: { x: number; start: number; moved: boolean } | null = null;
 canvas.addEventListener('pointerdown', (e) => {
+  if (focus === 'lavagna') { penAt(e, 'down'); return; }
   if ((mode !== 'hub' && mode !== 'zone') || !portrait() || !zone.panPortrait) return;
   drag = { x: e.clientX, start: pan[zone.id] ?? (zone.lookPortrait ?? zone.look).x, moved: false };
 });
@@ -355,7 +506,16 @@ addEventListener('wheel', cueOff, { passive: true });
 addEventListener('pointerup', () => { setTimeout(() => { drag = null; skipClick = false; }); });
 
 canvas.addEventListener('pointermove', (e) => {
+  if (e.pointerType === 'mouse') moveChip(e.clientX, e.clientY);
+  if (focus === 'lavagna') { penAt(e, 'move'); return; }
   if (!entrance.done) return;
+  if (mode === 'xr') { // 15/12: col visore il mouse sposta lo sguardo e scopre gli ologrammi
+    if (!xrLook) return;
+    if (!reduceMotion) rig.parallaxTarget.set(e.clientX / innerWidth - 0.5, e.clientY / innerHeight - 0.5);
+    if (e.pointerType === 'mouse') visore?.hover(e.clientX, e.clientY, canvas);
+    wake();
+    return;
+  }
   if (mode !== 'hub' && mode !== 'zone') return;
   if (drag && portrait() && zone.panPortrait) {
     const dx = e.clientX - drag.x;
@@ -371,26 +531,33 @@ canvas.addEventListener('pointermove', (e) => {
     return;
   }
   if (!reduceMotion) rig.parallaxTarget.set(e.clientX / innerWidth - 0.5, e.clientY / innerHeight - 0.5);
-  if (e.pointerType === 'mouse') setHovered(pick(e));
+  // 15/12 prestazioni: il mouse manda anche 120 eventi al secondo; l'oggetto sotto il puntatore si cerca una volta per fotogramma
+  if (e.pointerType === 'mouse') pendingHover = { clientX: e.clientX, clientY: e.clientY };
   wake();
 });
-canvas.addEventListener('pointerleave', () => setHovered(null));
+canvas.addEventListener('pointerleave', () => { pendingHover = null; setHovered(null); });
 canvas.addEventListener('click', (e) => {
   if (!entrance.done || skipClick) return;
+  if (mode === 'xr') { if (xrLook && visore?.click(e.clientX, e.clientY)) wake(800); return; }
   if (mode !== 'hub' && mode !== 'zone') return;
   if (drag?.moved) return;
   const id = pick(e);
-  // lo schermo dell'iPad è un lettore musicale: il tocco va ai suoi comandi (solo da vicino, nella zona Tech)
-  if (id === 'ipad' && mode === 'zone' && zone.id === 'tech') {
+  // davanti a uno schermo (come nella reference) si usa solo quello: il resto della scena non risponde
+  if (focus) {
     const h = raycaster.intersectObjects(parts.pickables, false)[0];
-    if (h?.uv && h.object.userData.screen === 'ipad' && padTouch(h.uv.x, h.uv.y)) { wake(800); return; }
+    if (focus === 'ipad' && id === 'ipad') {
+      // lo schermo dell'iPad è un lettore musicale: il tocco va ai suoi comandi
+      if (h?.uv && h.object.userData.screen === 'ipad' && padTouch(h.uv.x, h.uv.y)) wake(800);
+      return;
+    }
+    if (focus === 'mac' && id === 'macbook') {
+      // la cartella "CPPC" in alto a destra apre il sito in un'altra scheda; il resto dello schermo apre i contatti
+      if (h?.uv && h.object.userData.screen === 'mac' && h.uv.x > 0.89 && h.uv.x < 0.99 && h.uv.y > 0.81 && h.uv.y < 0.945) { window.open(CPPC_URL, '_blank', 'noopener'); return; }
+      activate('macbook');
+    }
+    return;
   }
-  // sullo schermo del MacBook la cartella "CPPC" in alto a destra apre il sito in un'altra scheda (solo da vicino, nella zona Tech)
-  if (id === 'macbook' && mode === 'zone' && zone.id === 'tech') {
-    const h = raycaster.intersectObjects(parts.pickables, false)[0];
-    if (h?.uv && h.object.userData.screen === 'mac' && h.uv.x > 0.89 && h.uv.x < 0.99 && h.uv.y > 0.81 && h.uv.y < 0.945) { window.open(CPPC_URL, '_blank', 'noopener'); return; }
-  }
-  if (id) activate(id);
+  if (id) { if (id !== 'tazza' && id !== 'lampada' && !id.startsWith('light-')) sounds.click(); activate(id); }
 });
 onPadChange(() => wake(800));
 document.addEventListener('visibilitychange', () => { if (document.hidden) padStop(); });
@@ -424,7 +591,7 @@ function placeLabels() {
   for (const el of labelEls) {
     const id = el.dataset.id!;
     const isZone = id.startsWith('zone:');
-    const shown = mode === 'hub' ? isZone : mode === 'zone' && zone.labels.includes(id);
+    const shown = focus ? false : mode === 'hub' ? isZone : mode === 'zone' && zone.labels.includes(id);
     if (!shown) { el.hidden = true; continue; }
     const leftAnchor = narrow && id.startsWith('light');
     parts.anchors[leftAnchor ? `${id}:left` : id].getWorldPosition(v3).project(camera);
@@ -445,6 +612,7 @@ try { for (const id of JSON.parse(localStorage.getItem('dexin3d-eggs') ?? '[]'))
 function updateEggs() {
   $('eggs-count').textContent = `${found.size}/${collectibles.length}`;
   $('eggs-btn').setAttribute('aria-label', `Oggetti trovati: ${found.size} su ${collectibles.length}`);
+  $('eggs-btn').classList.toggle('is-complete', found.size === collectibles.length); // 6/6: il pulsante diventa dorato
 }
 
 function collect(id: string) {
@@ -455,23 +623,35 @@ function collect(id: string) {
   $('eggs-btn').animate([{ transform: 'scale(1)' }, { transform: 'scale(1.25)' }, { transform: 'scale(1)' }], { duration: 450 });
   const c = collectibles.find((c) => c.id === id)!;
   if (found.size === collectibles.length) {
-    setTimeout(() => openSheet(`<p class="tag">Collezione completa</p><h2>Hai trovato tutto.</h2>
-      <p>Chi esplora così merita un caffè (macchiato, ovviamente). Scrivici citando il codice <strong>SCRIVANIA6</strong> e la prima call è offerta.</p>
-      <div class="row"><button class="cta" data-act="contact">Scrivici</button></div>`), 800);
+    toast('✦ 6/6: collezione completa! Il team ti ha lasciato un biglietto');
+    // 15/12: il biglietto non copre il pannello appena aperto (quiz, beer pong, contatti): arriva quando lo chiudi.
+    // Durante una partita non interrompe: resta nel pulsante ✦ dorato
+    const later = () => setTimeout(() => { if (!sheet.open && mode !== 'game') showPrize(); }, 1200);
+    setTimeout(() => (sheet.open ? sheet.addEventListener('close', later, { once: true }) : later()), 300);
   } else {
     toast(`✦ Trovato: ${c.name} · ${found.size}/${collectibles.length}`);
   }
 }
 
-const CLUE: Record<string, string> = {
-  alieno: 'Un ospite verde in fondo', omino: 'Un omino rosso in piedi', contatto: 'Lo schermo del MacBook',
-  'luce-verde': 'La luce verde del semaforo', beerpong: 'Sei bicchieri, dieci palline', quiz: 'Cinque domande sui libri',
-};
-
+/** 15/12: pannello ✦ con cosa hai trovato e un indizio per ciò che manca; a 6/6 riapre il biglietto */
 function showEggs() {
-  openSheet(`<p class="tag">Oggetti trovati</p><h2>${found.size} su ${collectibles.length}</h2>
-    <ul class="eggs">${collectibles.map((c) => `<li class="${found.has(c.id) ? 'is-found' : ''}">${found.has(c.id) ? '✦ ' + c.name : '✧ ' + (CLUE[c.id] ?? '???')}</li>`).join('')}</ul>
-    <p class="muted">Un extra per divertirsi: il resto del sito si vede comunque.</p>`);
+  const done = found.size === collectibles.length;
+  openSheet(`<p class="tag">Collezione</p><h2>${found.size} su ${collectibles.length}</h2>
+    <div class="eggs-bar" aria-hidden="true">${collectibles.map((_, i) => `<span class="${i < found.size ? 'is-found' : ''}"></span>`).join('')}</div>
+    <ul class="eggs">${collectibles.map((c) => found.has(c.id)
+      ? `<li class="is-found"><span aria-hidden="true">✦</span> ${c.name}</li>`
+      : `<li><span aria-hidden="true">✧</span> <span class="clue"><span class="sr">Da trovare. Indizio: </span>${c.clue}</span></li>`).join('')}</ul>
+    ${done
+      ? '<div class="row"><button class="cta" id="prize-btn">Rileggi il biglietto</button></div>'
+      : `<p class="muted">Trovali tutti e ${collectibles.length}: il team ha lasciato una sorpresa. È solo un gioco, il resto del sito si vede comunque.</p>`}`);
+  document.getElementById('prize-btn')?.addEventListener('click', showPrize);
+}
+
+function showPrize() {
+  const subject = encodeURIComponent(`Parola d'ordine: ${PRIZE.code}`);
+  openSheet(`<p class="tag">${PRIZE.tag}</p><div class="prize"><h2>${PRIZE.title}</h2>${PRIZE.body}
+    <p class="prize-code">${PRIZE.code}</p><p class="prize-sign">${PRIZE.sign}</p></div>
+    <div class="row"><a class="cta" href="mailto:${MAIL}?subject=${subject}">Prenota il caffè</a><button class="pill dark" data-close>Chiudi</button></div>`);
 }
 
 /* ---------- Animazioni degli oggetti ---------- */
@@ -509,19 +689,23 @@ function pullBook(book: THREE.Object3D) {
 /* ---------- Azioni ---------- */
 
 function activate(id: string) {
+  if (id.startsWith('light-')) return; // 15/12 (utente): il semaforo non fa nulla al clic, cambia solo luce al passaggio del mouse
   cueOff();
+  if (id === 'macbook' && focus !== 'mac') { focusScreen('mac'); return; }
+  if (id === 'ipad' && focus !== 'ipad') { focusScreen('ipad'); return; }
+  if (id === 'lavagna') { if (focus !== 'lavagna') focusScreen('lavagna'); return; } // 15/12: davanti alla lavagna si disegna
   const target = objectZone[id];
   // un oggetto di un'altra zona (o dalla scrivania intera) prima ti porta lì; gli easter egg reagiscono subito
-  if (target && !instant.has(id) && (mode === 'hub' || target !== zone.id)) { goZone(target); return; }
+  // 15/12 (utente): la camera si sposta e, appena arriva, si apre il pannello dell'oggetto (un clic solo)
+  if (target && !instant.has(id) && (mode === 'hub' || target !== zone.id)) { goZone(target, () => { if (mode === 'zone' && zone.id === target) activate(id); }); return; }
 
-  if (id === 'light-red') { flash('red'); toast('Ok, niente fretta. Il semaforo resta qui.'); }
-  else if (id === 'light-yellow' || id === 'beerpong') { flash('yellow', 0); startGame(); }
-  else if (id === 'light-green') contact(true);
+  if (id === 'beerpong') { sounds.balls(); flash('yellow', 0); startGame(); }
   else if (id === 'alieno') { squash(props.alien); collect('alieno'); }
   else if (id === 'omino') { hop(props.omino); collect('omino'); }
   else if (id === 'macbook') { contact(); collect('contatto'); }
   else if (id === 'visore') enterXR();
-  else if (id === 'lampada') { parts.mood.toggle(); wake(1000); } // sera ↔ giorno
+  else if (id === 'lampada') { sounds.lamp(parts.mood.toggle()); wake(1000); collect('lampada'); } // sera ↔ giorno (la sera la lampada è accesa)
+  else if (id === 'tazza') { sounds.cup(); const m = rootOf('tazza'); if (m && !m.userData.hop) { m.userData.hop = 1; hop(m, 0.12, 0); setTimeout(() => (m.userData.hop = 0), 750); } } // 15/12: tintinnio e saltello
   else if (id === 'libri') {
     pullBook(props.books[4]);
     openSheet(`<p class="tag">${METODO.tag}</p><h2>${METODO.title}</h2><p>${METODO.body}</p>
@@ -535,6 +719,29 @@ function activate(id: string) {
     openSheet(`<p class="tag">${i.tag}</p><h2>${i.title}</h2><p>${i.body}</p>`);
   }
 }
+
+/* Lavagna da disegnare: il codice si scarica solo al primo clic (o all'avvio se c'è già un disegno salvato) */
+/* come il MacBook: un clic porta la camera davanti alla lavagna, e lì si disegna direttamente sull'oggetto */
+const boardMesh = () => scene.getObjectByName('lavagna-piano') as THREE.Mesh;
+let lavagna: typeof import('./lavagna') | undefined;
+function startLavagna() {
+  document.body.classList.add('is-drawing');
+  import('./lavagna').then((m) => { lavagna = m; if (focus === 'lavagna') m.startDrawing(boardMesh(), () => wake()); });
+}
+function stopLavagna() { document.body.classList.remove('is-drawing'); lavagna?.stopDrawing(); }
+function penAt(e: PointerEvent, kind: 'down' | 'move') {
+  if (!lavagna || rig.tween) return;
+  if (kind === 'down') canvas.setPointerCapture(e.pointerId);
+  else if (!(e.buttons & 1) && e.pointerType === 'mouse') return;
+  pointer.set((e.clientX / innerWidth) * 2 - 1, -(e.clientY / innerHeight) * 2 + 1);
+  raycaster.setFromCamera(pointer, camera);
+  const uv = raycaster.intersectObject(boardMesh(), false)[0]?.uv;
+  if (!uv) { lavagna.penUp(); return; } // fuori dalla lavagna il tratto si interrompe
+  if (kind === 'down') lavagna.penDown(uv.x, uv.y); else lavagna.penMove(uv.x, uv.y);
+}
+canvas.addEventListener('pointerup', () => lavagna?.penUp());
+canvas.addEventListener('pointercancel', () => lavagna?.penUp());
+try { if (localStorage.getItem('dexin3d-lavagna')) import('./lavagna').then((m) => m.restoreBoard(boardMesh(), () => wake())); } catch { /* storage non disponibile */ }
 
 /* Beer pong: un extra facoltativo, il suo codice si scarica solo alla prima partita */
 
@@ -571,12 +778,15 @@ async function startGame() {
       wake: () => wake(),
       onScore: (hits, total, left) => { $('score').textContent = `Bicchieri ${hits}/${total} · Palline ${left}`; },
       onTip: (t) => { $('game-tip').textContent = t; },
-      onEnd: (win, hits) => setTimeout(() => {
-        if (win) collect('beerpong');
+      onEnd: (win, hits, used, best, isRecord) => setTimeout(() => {
+        collect('beerpong'); // 15/12: conta una partita finita, vinta o persa (non serve vincere)
+        // 15/12: record salvato sul dispositivo (meglio vincere, poi meno palline o più bicchieri)
+        const rec = isRecord ? '<strong>Nuovo record!</strong>'
+          : best ? (best.win ? `Il tuo record: sei bicchieri con ${best.balls} palline.` : `Il tuo record: ${best.hits} bicchieri su 6.`) : '';
         openSheet(win
-          ? `<p class="tag">Beer pong</p><h2>Tutti dentro.</h2><p>Sei bicchieri su sei. Con questa mira, parliamo del tuo progetto?</p>
-             <div class="row"><button class="cta" data-act="contact">Parliamo</button><button class="pill dark" data-act="exit">Torna alla zona</button></div>`
-          : `<p class="tag">Beer pong</p><h2>Palline finite.</h2><p>${hits} bicchieri su 6. Ancora uno?</p>
+          ? `<p class="tag">Beer pong</p><h2>Tutti dentro.</h2><p>Sei bicchieri con ${used} palline. ${rec}</p><p>Con questa mira, parliamo del tuo progetto?</p>
+             <div class="row"><button class="cta" data-act="contact">Parliamo</button><button class="pill dark" data-act="retry">Rigioca</button><button class="pill dark" data-act="exit">Torna alla zona</button></div>`
+          : `<p class="tag">Beer pong</p><h2>Palline finite.</h2><p>${hits} bicchieri su 6. ${rec}</p><p>Ancora uno?</p>
              <div class="row"><button class="cta" data-act="retry">Riprova</button><button class="pill dark" data-act="exit">Torna alla zona</button></div>`);
       }, 500),
     });
@@ -589,8 +799,30 @@ async function startGame() {
   lensTarget.yellow = 1.6;
   $('game-bar').hidden = false;
   $('game-tip').hidden = false;
+  // 15/12: i suoni del gioco seguono l'interruttore unico 🔊/🔇 in alto (sounds.ts)
+  game!.sfx.muted = isMuted();
+  if (!document.getElementById('rules')) {
+    const rb = Object.assign(document.createElement('button'), { className: 'pill', id: 'rules', textContent: 'Regole' });
+    rb.addEventListener('click', showRules);
+    $('quit').before(rb);
+  }
   game!.start();
-  flyTo({ ...view, fov: portrait() ? 58 : 44 }, 1.4);
+  flyTo({ ...view, fov: portrait() ? 58 : 44 }, 1.4, showRules);
+}
+
+/** 15/12: schermata con le regole del beer pong: si apre all'inizio di ogni partita e dal pulsante "Regole" */
+function showRules() {
+  const touch = matchMedia('(hover:none)').matches;
+  const drag = touch ? 'il dito' : 'il mouse';
+  openSheet(`<p class="tag">Beer pong</p><h2>Come si gioca</h2>
+    <ol class="rules">
+      <li><strong>Tira indietro</strong>: tieni premuto e trascina ${drag} verso il basso, come una fionda. Più trascini, più la pallina va lontano.</li>
+      <li><strong>Mira</strong>: sposta ${drag} a destra o a sinistra per cambiare direzione. I puntini bianchi ti mostrano l'inizio del tiro.</li>
+      <li><strong>Lascia</strong> e la pallina parte.</li>
+    </ol>
+    <p><strong>Obiettivo:</strong> mandare una pallina in tutti e 6 i bicchieri. Hai 10 palline. Vale anche il rimbalzo sul tavolo, e se colpisci il bordo la pallina può ancora entrare.</p>
+    ${touch ? '' : '<p class="small">Da tastiera: Invio o Spazio per un tiro dritto.</p>'}
+    <div class="row"><button class="cta" data-act="play">Gioca</button></div>`);
 }
 
 function exitGame() {
@@ -607,21 +839,42 @@ function exitGame() {
 
 /* Modalità visore: la camera entra nel visore, attorno compare la "lente" */
 
+/* 15/12: dentro il visore c'è la caccia agli ologrammi (visore.ts, scaricato solo quando prendi il visore):
+   la lente diventa trasparente, la camera torna sulla scrivania intera e si cercano 5 ologrammi, uno per servizio */
+let visore: typeof import('./visore') | undefined;
+let xrLook = false; // true mentre si cerca: il mouse muove lo sguardo
 function enterXR() {
   padStop();
   mode = 'xr';
+  xrLook = false;
   setHovered(null);
   backBtn.hidden = true;
-  flyTo({ ...props.headsetEye(), fov: 60 }, 1.3, () => {
+  const mod = import('./visore'); // si scarica durante il volo verso il visore
+  flyTo({ ...props.headsetEye(), fov: 60 }, 1.3, () => mod.then((m) => {
+    if (mode !== 'xr') return;
+    visore = m;
+    m.open({
+      scene, camera, wake,
+      look: () => { rig.parallaxTarget.set(0, 0); flyTo(poseFor(zones.hub), 1.4, () => { if (mode === 'xr') xrLook = true; }); },
+      loop: (fn) => animate((_t, dt) => mode === 'xr' && fn(dt), true),
+      found: () => sounds.cup(),
+      complete: () => { if ((collectibles as readonly { id: string }[]).some((c) => c.id === 'visore')) collect('visore'); },
+    });
+  }).catch(() => {
+    // senza rete il modulo non arriva: resta il cartello di prima
     const i = INFO.xr;
     $('xr-body').innerHTML = `<p class="tag">${i.tag}</p><h2>${i.title}</h2><p>${i.body}</p>`;
     xrEl.hidden = false;
     $('xr-exit').focus();
-  });
+  }));
 }
 
 function exitXR() {
   if (mode !== 'xr') return;
+  visore?.close();
+  xrLook = false;
+  canvas.style.cursor = '';
+  rig.parallaxTarget.set(0, 0);
   xrEl.hidden = true;
   mode = 'zone';
   backBtn.hidden = false;
@@ -634,7 +887,7 @@ const MAIL = 'hello@wearedexin.com';
 const CPPC_URL = 'https://cppc.it/';
 
 function contact(light = false) {
-  if (light) { flash('green', 2500); collect('luce-verde'); } // solo dal semaforo conta come oggetto trovato
+  if (light) flash('green', 2500);
   openSheet(`
     <p class="tag">Contatti</p>
     <h2>Parliamo del tuo progetto.</h2>
@@ -678,13 +931,16 @@ function quiz(step = 0, score = 0) {
 
 function openSheet(html: string) {
   sheetBody.innerHTML = html;
+  if (!menu.hidden) setMenu(false); // 15/12 fix ui: il menu non resta aperto dietro il pannello
   if (!sheet.open) sheet.showModal();
 }
+// 15/12: se chiudi il pannello di fine partita (×, Esc o clic fuori) il gioco ricomincia da solo
+sheet.addEventListener('close', () => { if (mode === 'game' && game?.finished) game.start(); });
 sheet.addEventListener('click', (e) => {
   const t = e.target as HTMLElement;
   const act = t.closest<HTMLElement>('[data-act]')?.dataset.act;
   if (t === sheet || t.closest('[data-close]')) sheet.close();
-  else if (act === 'retry') { sheet.close(); game?.start(); }
+  else if (act === 'retry' || act === 'play') { sheet.close(); if (mode === 'game') game?.start(); } // 15/12: ogni "Gioca"/"Riprova" fa ripartire la partita da capo
   else if (act === 'exit') { sheet.close(); exitGame(); }
   else if (act === 'quiz') quiz();
   else if (act === 'contact') { sheet.close(); exitGame(); setTimeout(contact, mode === 'game' ? 900 : 0); }
@@ -709,10 +965,14 @@ function setMenu(open: boolean) {
 function leave() { setMenu(false); exitGame(); exitXR(); }
 menuBtn.addEventListener('click', () => setMenu(menu.hidden));
 menu.addEventListener('click', (e) => {
-  const b = (e.target as HTMLElement).closest<HTMLElement>('[data-zone],[data-action]');
+  const b = (e.target as HTMLElement).closest<HTMLElement>('[data-zone],[data-action],[data-object]');
   if (!b) return;
   leave();
+  const obj = b.dataset.object;
   if (b.dataset.zone) setTimeout(() => goZone(b.dataset.zone as ZoneId), mode === 'zone' ? 0 : 50);
+  // 15/12: "Esperienze phygital" indossa subito il visore, "Contattaci" porta davanti allo schermo del Mac
+  else if (obj === 'visore') setTimeout(() => { goZone('tech'); enterXR(); }, 50);
+  else if (obj) setTimeout(() => activate(obj), 50);
   else contact();
 });
 // "Contatti" sempre visibile accanto al Menu: un clic da qualsiasi zona, anche durante un gioco
@@ -721,6 +981,9 @@ backBtn.addEventListener('click', () => goZone('hub'));
 $('quit').addEventListener('click', exitGame);
 $('xr-exit').addEventListener('click', exitXR);
 $('eggs-btn').addEventListener('click', showEggs);
+// 15/12: un solo interruttore per tutti i suoni del sito (scrivania, beer pong e musica dell'iPad)
+mountSoundButton($('eggs-btn'));
+onSoundChange((m) => { if (game) game.sfx.muted = m; if (m) padStop(); });
 
 addEventListener('keydown', (e) => {
   if (sheet.open) return;
@@ -760,13 +1023,31 @@ function cue(id: string) {
 
 /* ---------- Ingresso degli oggetti ---------- */
 
-const ARRIVALS = ['blu', 'pila', 'semaforo', 'lavagna', 'quaderno', 'macbook', 'ipad', 'visore', 'divano', 'omino', 'libri', 'alieno'].filter((n) => !HIDDEN.includes(n));
+// 15/12: entrano tutti allo stesso modo (prima tazza, pianta, poster, bigliettini, lampada e sedia comparivano già fermi).
+// Restano ferme solo le parti della stanza: parete, pavimento, scrivania con la mensola, presa.
+// La sedia entra solo dove si vede (schermi orizzontali); la lampada non si nasconde mai (vedi intro.ts).
+const ARRIVALS = [
+  'blu', 'pila', 'semaforo', 'lavagna', 'quaderno', 'macbook', 'ipad', 'visore', 'divano', 'omino', 'libri', 'alieno',
+  'tazza', 'pianta', 'poster-margarita', 'poster-macchiato', 'postit-1', 'postit-2', 'postit-3', 'postit-4', 'lampada',
+  ...(innerWidth >= innerHeight ? ['sedia'] : []),
+].filter((n) => !HIDDEN.includes(n) && scene.getObjectByName(n));
+const lampObj = scene.getObjectByName('lampada');
+if (lampObj) lampObj.userData.introKeepVisible = true;
+// la luce della lampada cresce insieme alla lampada: niente bagliore sulla parete prima che la lampada arrivi
+const lampLight = lampObj?.getObjectByProperty('isPointLight', true) as THREE.PointLight | undefined;
+const lampFull = { scale: lampObj?.scale.x ?? 1, intensity: lampLight?.intensity ?? 0 };
+function lampIntro() {
+  if (!lampObj || !lampLight) return;
+  lampLight.intensity = entrance.done ? lampFull.intensity : lampFull.intensity * THREE.MathUtils.clamp(lampObj.scale.x / lampFull.scale, 0, 1);
+}
 const entrance = createIntro(
   [...ARRIVALS.map((n) => scene.getObjectByName(n)!), ...scene.getObjectByName('palline')!.children],
   {
     reduced: reduceMotion,
     onDone: () => {
       lift.clear(); // le basi per il "sollevamento" al passaggio si leggono ora, a oggetti fermi
+      showChair(); // la sedia torna a seguire le sue regole (si vede solo nella vista d'insieme orizzontale)
+      lampIntro(); // luce della lampada di nuovo piena
       if (startZone !== 'hub') goZone(startZone);
       else if (guide) {
         // suggerimento d'avvio (7 s); se il visitatore non tocca nulla, a 9 s un solo invito sulla zona Gioco & contatti
@@ -786,18 +1067,39 @@ updateEggs();
 resize();
 const startZone = (location.hash.slice(1) as ZoneId) in zones ? (location.hash.slice(1) as ZoneId) : 'hub';
 snapTo(poseFor(zones.hub)); // si apre già sull'inquadratura della foto: solo mobile, parete e poster
-renderer.compile(scene, camera);
-// loader di marca: almeno 1,8 s dall'apertura (subito con "riduci movimento"); poi nero e scritta escono verso sinistra
-// e, quando sono quasi fuori, parte l'ingresso degli oggetti (da sinistra: l'occhio è già lì)
+quality.apply();
+
+/* 15/12 prestazioni: tutte le "ricette" grafiche (shader) si preparano sotto al nero del loader, in sottofondo
+ * (compileAsync: il browser le compila in parallelo senza bloccare la pagina). Prima si preparava solo ciò che era
+ * visibile, quindi gli oggetti dell'ingresso (ancora nascosti) si compilavano mentre arrivavano e la scena scattava.
+ * Per un attimo si rende visibile tutto ciò che è nascosto (oggetti dell'ingresso, sedia, gioco...), poi si rimette com'era. */
+async function warmUp() {
+  const hidden: THREE.Object3D[] = [];
+  try {
+    await post.ready; // anche l'occlusione deve esserci, così il primo fotogramma è già quello definitivo
+    scene.traverse((o) => { if (!o.visible) { hidden.push(o); o.visible = true; } });
+    try { await renderer.compileAsync(scene, camera); } catch { /* browser vecchio: si compila al primo disegno */ }
+    draw(); // ombre, occlusione e passaggi finali: anche le loro ricette si preparano adesso
+  } finally {
+    hidden.forEach((o) => { o.visible = false; });
+    showChair();
+    warmed = true; // anche se qualcosa va storto, il sito deve partire
+  }
+}
+const warm = warmUp();
+
+// loader di marca: almeno 1,8 s dall'apertura (subito con "riduci movimento") e comunque finché la grafica non è pronta;
+// poi nero e scritta escono verso sinistra e, quando sono quasi fuori, parte l'ingresso degli oggetti (da sinistra: l'occhio è già lì)
 requestAnimationFrame(() => {
   const loader = $('loader');
-  setTimeout(() => {
+  const minWait = new Promise((r) => setTimeout(r, reduceMotion ? 0 : Math.max(0, 1800 - performance.now())));
+  Promise.all([warm, minWait]).then(() => {
     draw(); // la scena (senza oggetti) è già pronta sotto al nero: il lavoro pesante è fatto prima che il nero si muova
     requestAnimationFrame(() => {
       loader.classList.add('is-off');
       setTimeout(() => wake(4000), reduceMotion ? 0 : 600); // l'ingresso degli oggetti parte a nero quasi uscito, per non rubare fluidità allo scorrimento
     });
-  }, reduceMotion ? 0 : Math.max(0, 1800 - performance.now()));
+  });
 });
 
 // solo in sviluppo: per i test automatici, avanza la simulazione senza aspettare il browser
@@ -810,7 +1112,8 @@ if (import.meta.env.DEV) {
       goZone, activate, state: () => ({ mode, zone: zone.id }),
       replayIntro: () => { entrance.restart(); wake(4000); },
       // calibrazione sulla foto: sovrappone lo scatto e permette di muovere camera e oggetti
-      ref(opacity = 0.5, src = '/img/6041-2400.jpg') {
+      // 15/12: le foto di riferimento stanno in riferimenti/img (fuori da public/, quindi non vanno online); in sviluppo si leggono lo stesso
+      ref(opacity = 0.5, src = '/riferimenti/img/6041-2400.jpg') {
         let el = document.getElementById('refimg') as HTMLImageElement | null;
         if (!el) {
           el = document.createElement('img');
@@ -838,7 +1141,7 @@ if (import.meta.env.DEV) {
         const g = c.getContext('2d')!;
         g.drawImage(canvas, 0, 0, c.width, c.height);
         if (mix > 0) {
-          const img = new Image(); img.src = '/img/6041-2400.jpg'; await img.decode();
+          const img = new Image(); img.src = '/riferimenti/img/6041-2400.jpg'; await img.decode();
           g.globalAlpha = mix; g.drawImage(img, 0, 0, c.width, c.height); g.globalAlpha = 1;
         }
         await fetch(`${url}/?name=${name}`, { method: 'POST', body: c.toDataURL('image/jpeg', 0.88) });
@@ -854,6 +1157,8 @@ if (import.meta.env.DEV) {
       },
       render() { tick(0); draw(); placeLabels(); },
       get game() { return game; },
+      quality: (n?: number) => { if (n !== undefined) quality.force(n); return quality.level; },
+      shadowUpdates: () => renderer.info.render.frame,
     },
   });
 }

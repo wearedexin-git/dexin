@@ -18,6 +18,8 @@ interface Item {
   obj: THREE.Object3D;
   order: number;
   y: number;
+  /** quota della base dell'oggetto (il punto più basso): l'oggetto cresce da lì, che stia sulla scrivania, sulla mensola o sulla parete */
+  base: number;
   scale: THREE.Vector3;
   shadow?: { mat: THREE.Material & { opacity: number }; opacity: number };
 }
@@ -30,7 +32,11 @@ export function createIntro(objects: THREE.Object3D[], opts: { reduced: boolean;
   const items: Item[] = sorted.map(({ obj }, order) => {
     const blob = obj.userData.blob as THREE.Mesh | undefined;
     const shadow = blob ? { mat: blob.material as THREE.Material & { opacity: number }, opacity: (blob.material as THREE.MeshBasicMaterial).opacity } : undefined;
-    return { obj, order, y: obj.position.y, scale: obj.scale.clone(), shadow };
+    // 15/12: la base si misura sull'oggetto a grandezza piena, poi si porta nelle coordinate del genitore
+    // (le palline stanno in un gruppo: senza questo passaggio partirebbero dal punto sbagliato)
+    const low = new THREE.Box3().setFromObject(obj).min;
+    const base = obj.parent ? obj.parent.worldToLocal(new THREE.Vector3(obj.getWorldPosition(new THREE.Vector3()).x, low.y, obj.getWorldPosition(new THREE.Vector3()).z)).y : low.y;
+    return { obj, order, y: obj.position.y, base: Number.isFinite(base) ? base : 0, scale: obj.scale.clone(), shadow };
   });
 
   let t = 0;
@@ -38,9 +44,11 @@ export function createIntro(objects: THREE.Object3D[], opts: { reduced: boolean;
   const apply = (it: Item, u: number) => {
     const s = Math.max(0.001, easeOutBack(u));
     it.obj.scale.copy(it.scale).multiplyScalar(s);
-    // cresce dalla base: l'origine dell'oggetto sale insieme alla scala, più la discesa dall'alto
-    it.obj.position.y = it.y * s + TIMING.lift * (1 - easeOutCubic(Math.min(1, u / 0.75)));
-    it.obj.visible = u > 0;
+    // cresce dalla base (che resta ferma al suo posto), più la discesa dall'alto
+    it.obj.position.y = it.base + (it.y - it.base) * s + TIMING.lift * (1 - easeOutCubic(Math.min(1, u / 0.75)));
+    // 15/12: un oggetto che contiene una luce (la lampada) non si nasconde mai: se il numero di luci cambia, il browser
+    // deve ripreparare tutta la grafica e la scena scatta. A grandezza quasi zero non si vede comunque.
+    if (!it.obj.userData.introKeepVisible) it.obj.visible = u > 0;
     if (it.shadow) it.shadow.mat.opacity = it.shadow.opacity * smoothstep(u, 0.25, 0.8);
   };
   items.forEach((it) => apply(it, done ? 1 : 0));

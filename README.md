@@ -42,8 +42,11 @@ Le posizioni degli oggetti vengono dalla calibrazione sulla foto (strumenti `__d
 
 ## Pubblicazione (GitHub Pages)
 
-Il sito è pubblicato su https://wearedexin-git.github.io/dexin/ (base `/dexin/` in `vite.config.ts`).
+Indirizzo: https://wearedexin.com/ (base `/` in `vite.config.ts`).
 Il workflow `.github/workflows/deploy.yml` costruisce e pubblica a ogni push su `main`.
-Una tantum su GitHub: Settings → Pages → Source: "GitHub Actions".
+Una tantum su GitHub: Settings → Pages → Source: "GitHub Actions"; Custom domain: `wearedexin.com` (poi "Enforce HTTPS").
+Dal pannello del dominio: i record DNS di wearedexin.com devono puntare a GitHub Pages (istruzioni nella pagina Settings → Pages).
 
-**Prima del lancio:** togliere le foto di riferimento da `public/img` (finiscono in `dist/` e quindi online; il sito 3D non le usa).
+Pagine: `index.html` (3D), `classico.html` (vista standard), `privacy.html` (informativa). In `public/`: `og.jpg` (anteprima sui social, 1200×630),
+`favicon.svg`, `apple-touch-icon.png`, `robots.txt`, `sitemap.xml`.
+Le foto di riferimento stanno in `riferimenti/img` (fuori da `public/`, quindi non vanno online); in sviluppo `__d3.ref()` le legge lo stesso.

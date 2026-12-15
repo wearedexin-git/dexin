@@ -17,16 +17,17 @@ function prerenderClassico(): Plugin {
   };
 }
 
-// Pagine: il sito 3D (index) e la vista standard (classico)
-// base: il sito è pubblicato su GitHub Pages in https://wearedexin-git.github.io/dexin/
+// Pagine: il sito 3D (index), la vista standard (classico) e l'informativa privacy
+// base: 15/12 il sito va sul dominio https://wearedexin.com/ (GitHub Pages con dominio personalizzato), quindi parte da "/"
 export default defineConfig({
-  base: '/dexin/',
+  base: '/',
   plugins: [prerenderClassico()],
   build: {
     rollupOptions: {
       input: {
         main: resolve(__dirname, 'index.html'),
         classico: resolve(__dirname, 'classico.html'),
+        privacy: resolve(__dirname, 'privacy.html'),
       },
     },
   },

@@ -252,17 +252,54 @@ function topCoverTexture() {
  *  caps: [ax,ay,az,bx,by,bz,r1,r2]; ells: [cx,cy,cz,rx,ry,rz]; k = quanto si fondono i pezzi; jitter = sfasamento dei vertici. */
 function sculpt(caps: number[][], ells: number[][], o: { h: number; x0: number; y0: number; z0: number; nx: number; ny: number; nz: number; k: number; jitter: number; smooth?: boolean; disp?: (x: number, y: number, z: number) => number }): THREE.BufferGeometry {
     const smin = (p: number, q: number, k: number) => { const h = Math.max(k - Math.abs(p - q), 0) / k; return Math.min(p, q) - h * h * k * 0.25; };
+    /* 15/12 prestazioni: stesso calcolo di prima, ma ~10 volte più veloce (all'avvio bloccava la pagina per secondi).
+     * 1) Math.sqrt al posto di Math.hypot (molto più lento); 2) un pezzo lontano dal punto non cambia il risultato:
+     * se la sua distanza minima possibile (dalla sua scatola) supera quella già trovata di almeno k, smin restituisce
+     * esattamente il valore precedente, quindi lo si salta. Il risultato è identico. */
+    const K = o.k;
+    const capBox = caps.map((c) => { const r = Math.max(c[6], c[7]); return [Math.min(c[0], c[3]) - r, Math.min(c[1], c[4]) - r, Math.min(c[2], c[5]) - r, Math.max(c[0], c[3]) + r, Math.max(c[1], c[4]) + r, Math.max(c[2], c[5]) + r]; });
+    const capB = caps.map((c) => { const bx = c[3] - c[0], by = c[4] - c[1], bz = c[5] - c[2]; return [bx, by, bz, 1 / (bx * bx + by * by + bz * bz)]; });
+    const ellBox = ells.map((e) => [e[0] - e[3], e[1] - e[4], e[2] - e[5], e[0] + e[3], e[1] + e[4], e[2] + e[5]]);
+    const boxDist = (b: number[], x: number, y: number, z: number) => {
+      const dx = Math.max(b[0] - x, 0, x - b[3]), dy = Math.max(b[1] - y, 0, y - b[4]), dz = Math.max(b[2] - z, 0, z - b[5]);
+      return Math.sqrt(dx * dx + dy * dy + dz * dz);
+    };
+    // 3) con tanti pezzi (i capelli ne hanno ~500) lo spazio si divide in blocchi e ogni blocco ricorda solo i pezzi vicini
+    const BS = 4 * o.h, R = K + 2 * BS, gx = Math.ceil((o.nx + 1) / 4), gy = Math.ceil((o.ny + 1) / 4), gz = Math.ceil((o.nz + 1) / 4);
+    const lists: (Int32Array | undefined)[] = [];
+    const near = (x: number, y: number, z: number) => {
+      const bi = Math.min(gx - 1, Math.max(0, Math.floor((x - o.x0) / BS))), bj = Math.min(gy - 1, Math.max(0, Math.floor((y - o.y0) / BS))), bk = Math.min(gz - 1, Math.max(0, Math.floor((z - o.z0) / BS)));
+      const id = bi + gx * (bj + gy * bk);
+      let l = lists[id];
+      if (!l) {
+        const lo = [o.x0 + bi * BS - R, o.y0 + bj * BS - R, o.z0 + bk * BS - R], hi = [o.x0 + (bi + 1) * BS + R, o.y0 + (bj + 1) * BS + R, o.z0 + (bk + 1) * BS + R];
+        const ids: number[] = [];
+        capBox.forEach((b, n) => { if (b[0] <= hi[0] && b[3] >= lo[0] && b[1] <= hi[1] && b[4] >= lo[1] && b[2] <= hi[2] && b[5] >= lo[2]) ids.push(n); });
+        l = lists[id] = Int32Array.from(ids);
+      }
+      return l;
+    };
+    const many = caps.length > 24;
     const sdf = (x: number, y: number, z: number) => {
       let d = 1e9;
-      for (const c of caps) {
-        const pax = x - c[0], pay = y - c[1], paz = z - c[2], bx = c[3] - c[0], by = c[4] - c[1], bz = c[5] - c[2];
-        const t = Math.min(1, Math.max(0, (pax * bx + pay * by + paz * bz) / (bx * bx + by * by + bz * bz)));
-        d = smin(d, Math.hypot(pax - bx * t, pay - by * t, paz - bz * t) - (c[6] + (c[7] - c[6]) * t), o.k);
+      const L = many ? near(x, y, z) : null;
+      const cn = L ? L.length : caps.length;
+      for (let m = 0; m < cn; m++) {
+        const n = L ? L[m] : m;
+        if (d < 1e8 && boxDist(capBox[n], x, y, z) >= d + K) continue;
+        const c = caps[n], B = capB[n];
+        const pax = x - c[0], pay = y - c[1], paz = z - c[2], bx = B[0], by = B[1], bz = B[2];
+        const t = Math.min(1, Math.max(0, (pax * bx + pay * by + paz * bz) * B[3]));
+        const ex = pax - bx * t, ey = pay - by * t, ez = paz - bz * t;
+        d = smin(d, Math.sqrt(ex * ex + ey * ey + ez * ez) - (c[6] + (c[7] - c[6]) * t), K);
       }
-      for (const e of ells) {
+      for (let n = 0; n < ells.length; n++) {
+        if (d < 1e8 && boxDist(ellBox[n], x, y, z) >= d + K) continue;
+        const e = ells[n];
         const qx = (x - e[0]) / e[3], qy = (y - e[1]) / e[4], qz = (z - e[2]) / e[5];
-        const k0 = Math.hypot(qx, qy, qz), k1 = Math.hypot(qx / e[3], qy / e[4], qz / e[5]);
-        d = smin(d, k1 > 1e-6 ? (k0 * (k0 - 1)) / k1 : -0.1, o.k);
+        const ax = qx / e[3], ay = qy / e[4], az = qz / e[5];
+        const k0 = Math.sqrt(qx * qx + qy * qy + qz * qz), k1 = Math.sqrt(ax * ax + ay * ay + az * az);
+        d = smin(d, k1 > 1e-6 ? (k0 * (k0 - 1)) / k1 : -0.1, K);
       }
       return o.disp ? d + o.disp(x, y, z) : d;
     };

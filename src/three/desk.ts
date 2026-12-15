@@ -49,6 +49,7 @@ export function buildDeskExtras(ctx: PropsCtx, L: DeskLights, props: Props): Moo
     const n = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ map: tex, roughness: 0.85, side: THREE.DoubleSide }));
     n.position.set(x, y, -2.565);
     n.rotation.z = rz;
+    n.name = `postit-${seed}`; // 15/12: con un nome entrano in scena come gli altri oggetti (main.ts, ARRIVALS)
     add(n);
   }
 
@@ -83,7 +84,7 @@ export function buildDeskExtras(ctx: PropsCtx, L: DeskLights, props: Props): Moo
   mug.position.set(8.75, 0.0, 2.45); // appoggiata sulla scrivania, a destra dell'iPad (11/12: prima a x 7,75 copriva l'angolo dello schermo)
   mug.rotation.y = -0.6;
   mug.name = 'tazza';
-  add(mug);
+  add(mug, 'tazza'); // 15/12: cliccabile, tintinna
 
   /* Piantina in vaso, sul lato destro: vaso di terracotta con bordo e terriccio, foglie lunghe a punta (tipo sansevieria) piegate a V e incurvate, più scure alla base */
   const plant = new THREE.Group();
