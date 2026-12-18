@@ -1,8 +1,7 @@
 name: Pubblica su GitHub Pages
 
+# 18/12: solo a mano (Actions → Run workflow), così un aggiornamento di main non pubblica il sito
 on:
-  push:
-    branches: [main]
   workflow_dispatch:
 
 permissions:
