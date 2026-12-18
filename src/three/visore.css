@@ -18,34 +18,39 @@ body.is-xr .hud, body.is-xr .classico { opacity: 0; pointer-events: none; }
 @keyframes xr-scan { to { background-position: 0 120px; } }
 
 .xr.is-pass .xr-card {
-  max-width: min(380px, 86vw); padding: 12px 18px; border-radius: 18px; text-align: center;
-  background: rgba(8, 16, 40, .55);
+  max-width: min(380px, 86vw); padding: 12px 18px; text-align: center;
 }
-.xr.is-pass.is-done .xr-card { max-width: min(420px, 86vw); padding: 20px 24px; background: rgba(8, 16, 40, .72); align-self: center; }
+/* 18/12: cartello iniziale al centro della lente, con «Inizia» e «Togli il visore» dentro, uno accanto all'altro */
+.xr.is-pass.is-intro .xr-window { align-content: center; }
+.xr.is-pass.is-intro .xr-card { max-width: min(420px, 86vw); padding: 22px 26px; }
+.xr.is-pass .xr-card { border-radius: 24px; } /* 18/12: il cartello del visore ha gli angoli arrotondati (i pannelli laterali restano dritti) */
+.xr.is-intro .xr-window > .xr-exit { display: none; }
+.xr-row { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; margin-top: 14px; }
+.xr.is-pass.is-done .xr-card { max-width: min(420px, 86vw); padding: 20px 24px; align-self: center; }
 
 .xr-count { display: flex; align-items: baseline; justify-content: center; gap: 8px; margin: 0 0 6px !important; }
-.xr-count span { font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .08em; opacity: .8; }
+.xr-count span { font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .08em; color: #4a4a4a; }
 .xr-count strong { font-size: 22px; letter-spacing: -.02em; }
 .xr-dots { display: flex; justify-content: center; gap: 6px; margin-bottom: 6px; }
-.xr-dots i { width: 22px; height: 4px; border-radius: 2px; background: rgba(255, 255, 255, .25); transition: background .3s; }
+.xr-dots i { width: 22px; height: 4px; border-radius: 2px; background: rgba(0, 0, 0, .12); transition: background .3s; }
 .xr-dots i.on { background: var(--c); box-shadow: 0 0 8px var(--c); }
-.xr-tip { font-size: 14px; opacity: .85; }
-.xr-msg { margin-top: 6px; padding-top: 8px; border-top: 1px solid rgba(255, 255, 255, .2); transition: opacity .5s; animation: xr-pop .35s ease-out; }
+.xr-tip { font-size: 14px; color: #3f3f3f; }
+.xr-msg { margin-top: 6px; padding-top: 8px; border-top: 1px solid rgba(0, 0, 0, .12); transition: opacity .5s; animation: xr-pop .35s ease-out; }
 .xr-msg.is-off { opacity: 0; }
 .xr-msg p { margin: 0 0 4px !important; font-size: 14px; }
 @keyframes xr-pop { from { opacity: 0; transform: translateY(6px); } }
 
 .xr-actions { display: flex; justify-content: center; gap: 8px; margin-top: 6px; }
 .xr-help {
-  font: inherit; font-size: 13px; color: #fff; cursor: pointer;
-  background: none; border: 1px solid rgba(255, 255, 255, .45); border-radius: 999px; padding: 4px 12px;
+  font: inherit; font-size: 13px; font-weight: 600; color: var(--ink); cursor: pointer;
+  background: transparent; border: 1.5px solid var(--ink); border-radius: var(--radius); padding: 4px 12px;
 }
-.xr-help:hover, .xr-help:focus-visible { background: rgba(255, 255, 255, .15); }
+.xr-help:hover, .xr-help:focus-visible { background: var(--ink); color: var(--paper); }
 /* solo da tastiera / lettore di schermo: compare quando ha il focus */
 .xr-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
 .xr-sr:focus-visible {
   position: static; width: auto; height: auto; clip: auto;
-  font: inherit; font-size: 13px; color: #000; background: #fff; border: 0; border-radius: 999px; padding: 4px 12px;
+  font: inherit; font-size: 13px; color: var(--paper); background: var(--ink); border: 0; border-radius: var(--radius); padding: 4px 12px;
 }
 
 .xr-list { list-style: none; padding: 0; margin: 8px 0 0; display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 14px; font-size: 13px; }

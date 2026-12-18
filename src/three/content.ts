@@ -4,8 +4,10 @@
 export const collectibles = [
   { id: 'alieno', name: "L'alieno", clue: 'Qualcuno sulla scrivania non è di questo pianeta.' },
   { id: 'omino', name: "L'omino rosso", clue: 'Un piccolo spettatore controlla i lavori, come i pensionati ai cantieri.' },
-  { id: 'contatto', name: 'Primo contatto', clue: 'Ogni bella collaborazione comincia con due parole.' },
-  { id: 'lampada', name: 'Giorno e notte', clue: 'C\'è chi lavora meglio di sera e chi di giorno.' }, // 15/12: prima «Luce verde» del semaforo, ora decorativo
+  // 18/12: conta solo quando scrivi davvero il messaggio dal modulo (prima bastava un clic sul MacBook)
+  { id: 'contatto', name: 'Primo contatto', clue: 'Ogni bella collaborazione comincia con due parole: scrivile tu.' },
+  // 18/12: la caccia agli ologrammi ora conta; prende il posto di «Giorno e notte» (bastava un clic sulla lampada)
+  { id: 'visore', name: 'Occhi phygital', clue: 'Certe cose sulla scrivania si vedono solo con gli occhi giusti.' },
   { id: 'beerpong', name: 'Giocatore di beer pong', clue: 'Sei bicchieri aspettano qualcuno con un po\' di mira.' },
   { id: 'quiz', name: 'Mente UX', clue: 'Chi legge tanto, sa anche rispondere.' },
 ] as const;
@@ -38,11 +40,17 @@ export const METODO = {
   body: 'Prima di disegnare qualsiasi cosa ascoltiamo: chi sono le persone, come si raccontano, cosa vogliono ottenere. Conoscere i loro obiettivi è il primo passo per sviluppare e validare idee basate su <strong>dati reali</strong>.<br><br>E siccome in Dexin odiamo la noia, nei nostri workshop usiamo il <strong>gamestorming</strong>: tecniche di gioco che aiutano a trovare la soluzione migliore.<br><br>I libri sulla scrivania non sono di arredamento: sono il nostro metodo. Vuoi vedere quanto ne sai?',
 };
 
-/** quiz di 5 domande ispirato ai libri sulla scrivania; la risposta giusta è sempre l'indice `ok` */
+/** quiz di 5 domande ispirato ai libri sulla scrivania; la risposta giusta è l'indice `ok`, `why` la spiega.
+ *  18/12: domande e risposte si mescolano a ogni partita; spiegazioni in bozza, da rivedere con il team */
 export const QUIZ = [
-  { q: 'Secondo Steve Krug, una buona interfaccia…', a: ['ha tante opzioni', 'non ti fa pensare', 'usa molti colori'], ok: 1 },
-  { q: 'Don Norman chiama "affordance"…', a: ['ciò che un oggetto suggerisce di fare con lui', 'il prezzo di un prodotto', 'un tipo di font'], ok: 0 },
-  { q: 'Per Kahneman il "Sistema 1" è…', a: ['lento e analitico', 'veloce e intuitivo', 'un sistema operativo'], ok: 1 },
-  { q: 'Legge di Fitts: un pulsante è più facile da premere se è…', a: ['grande e vicino', 'piccolo e lontano', 'grigio'], ok: 0 },
-  { q: 'Il primo passo del design thinking è…', a: ['scrivere codice', 'scegliere i colori', 'capire le persone'], ok: 2 },
+  { q: 'Secondo Steve Krug, una buona interfaccia…', a: ['ha tante opzioni', 'non ti fa pensare', 'usa molti colori'], ok: 1,
+    why: 'È il titolo del suo libro più famoso: se una pagina ti costringe a chiederti cosa fare, ha già perso un po\' della tua attenzione.' },
+  { q: 'Don Norman chiama "affordance"…', a: ['ciò che un oggetto suggerisce di fare con lui', 'il prezzo di un prodotto', 'un tipo di font'], ok: 0,
+    why: 'Una maniglia invita a tirare, un pulsante a premere. Quando la forma suggerisce l\'uso giusto, le istruzioni non servono.' },
+  { q: 'Per Kahneman il "Sistema 1" è…', a: ['lento e analitico', 'veloce e intuitivo', 'un sistema operativo'], ok: 1,
+    why: 'Il Sistema 1 decide in un attimo e senza fatica; il Sistema 2 ragiona con calma. Chi usa un sito, quasi sempre, va col primo.' },
+  { q: 'Legge di Fitts: un pulsante è più facile da premere se è…', a: ['grande e vicino', 'piccolo e lontano', 'grigio'], ok: 0,
+    why: 'Più un bersaglio è grande e vicino, più si raggiunge in fretta e senza errori. Per questo le azioni importanti hanno pulsanti generosi.' },
+  { q: 'Il primo passo del design thinking è…', a: ['scrivere codice', 'scegliere i colori', 'capire le persone'], ok: 2,
+    why: 'Si parte dall\'empatia: capire chi userà il prodotto e cosa gli serve davvero. Colori e codice vengono dopo.' },
 ];

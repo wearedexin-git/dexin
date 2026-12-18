@@ -324,6 +324,7 @@ function frame(now: number) {
   const busy = tick(dt);
   draw();
   placeLabels();
+  placeMacMail();
   if (busy || now < awakeUntil) requestAnimationFrame(frame);
   else running = false;
 }
@@ -626,7 +627,7 @@ function collect(id: string) {
     toast('✦ 6/6: collezione completa! Il team ti ha lasciato un biglietto');
     // 15/12: il biglietto non copre il pannello appena aperto (quiz, beer pong, contatti): arriva quando lo chiudi.
     // Durante una partita non interrompe: resta nel pulsante ✦ dorato
-    const later = () => setTimeout(() => { if (!sheet.open && mode !== 'game') showPrize(); }, 1200);
+    const later = () => setTimeout(() => { if (!sheet.open && mode !== 'game' && mode !== 'xr') showPrize(); }, 1200);
     setTimeout(() => (sheet.open ? sheet.addEventListener('close', later, { once: true }) : later()), 300);
   } else {
     toast(`✦ Trovato: ${c.name} · ${found.size}/${collectibles.length}`);
@@ -702,9 +703,9 @@ function activate(id: string) {
   if (id === 'beerpong') { sounds.balls(); flash('yellow', 0); startGame(); }
   else if (id === 'alieno') { squash(props.alien); collect('alieno'); }
   else if (id === 'omino') { hop(props.omino); collect('omino'); }
-  else if (id === 'macbook') { contact(); collect('contatto'); }
+  else if (id === 'macbook') contact(); // 18/12: «Primo contatto» si prende inviando il modulo, non col clic
   else if (id === 'visore') enterXR();
-  else if (id === 'lampada') { sounds.lamp(parts.mood.toggle()); wake(1000); collect('lampada'); } // sera ↔ giorno (la sera la lampada è accesa)
+  else if (id === 'lampada') { sounds.lamp(parts.mood.toggle()); wake(1000); } // sera ↔ giorno (la sera la lampada è accesa)
   else if (id === 'tazza') { sounds.cup(); const m = rootOf('tazza'); if (m && !m.userData.hop) { m.userData.hop = 1; hop(m, 0.12, 0); setTimeout(() => (m.userData.hop = 0), 750); } } // 15/12: tintinnio e saltello
   else if (id === 'libri') {
     pullBook(props.books[4]);
@@ -786,8 +787,8 @@ async function startGame() {
         openSheet(win
           ? `<p class="tag">Beer pong</p><h2>Tutti dentro.</h2><p>Sei bicchieri con ${used} palline. ${rec}</p><p>Con questa mira, parliamo del tuo progetto?</p>
              <div class="row"><button class="cta" data-act="contact">Parliamo</button><button class="pill dark" data-act="retry">Rigioca</button><button class="pill dark" data-act="exit">Torna alla zona</button></div>`
-          : `<p class="tag">Beer pong</p><h2>Palline finite.</h2><p>${hits} bicchieri su 6. ${rec}</p><p>Ancora uno?</p>
-             <div class="row"><button class="cta" data-act="retry">Riprova</button><button class="pill dark" data-act="exit">Torna alla zona</button></div>`);
+          : `<p class="tag">Beer pong</p><h2>Palline finite.</h2><p>${hits} bicchieri su 6. ${rec}</p><p>Ancora uno? O intanto parliamo del tuo progetto: la mira si allena, le idee pure.</p>
+             <div class="row"><button class="cta" data-act="retry">Riprova</button><button class="pill dark" data-act="contact">Parliamo</button><button class="pill dark" data-act="exit">Torna alla zona</button></div>`);
       }, 500),
     });
   } catch { mode = 'zone'; lensTarget.yellow = IDLE.yellow; toast('Il gioco non si è caricato. Riprova tra poco.'); return; }
@@ -858,7 +859,7 @@ function enterXR() {
       look: () => { rig.parallaxTarget.set(0, 0); flyTo(poseFor(zones.hub), 1.4, () => { if (mode === 'xr') xrLook = true; }); },
       loop: (fn) => animate((_t, dt) => mode === 'xr' && fn(dt), true),
       found: () => sounds.cup(),
-      complete: () => { if ((collectibles as readonly { id: string }[]).some((c) => c.id === 'visore')) collect('visore'); },
+      complete: () => collect('visore'), // 18/12: la caccia agli ologrammi conta nella collezione
     });
   }).catch(() => {
     // senza rete il modulo non arriva: resta il cartello di prima
@@ -886,8 +887,45 @@ function exitXR() {
 const MAIL = 'hello@wearedexin.com';
 const CPPC_URL = 'https://cppc.it/';
 
+/* 18/12: su computer il modulo sta sullo schermo del MacBook: la finestra «Nuovo messaggio» disegnata nella texture
+   (devices.ts, 640×470 su 1024×684) viene coperta da un modulo HTML vero, così funzionano copia e incolla, correttore e lettori di schermo.
+   Compare quando la camera è ferma davanti al Mac (lì non c'è parallasse, quindi basta un rettangolo). Sul telefono resta il pannello dal basso. */
+const macMail = $<HTMLFormElement>('mac-mail');
+const onDesk = matchMedia('(min-width: 768px) and (hover: hover) and (pointer: fine)');
+const MAC_WIN = { x: 192, y: 64, w: 640, h: 470, W: 1024, H: 684 };
+const corner = new THREE.Vector3();
+let macMailFocus = false;
+function placeMacMail() {
+  const on = focus === 'mac' && mode === 'zone' && !rig.tween && onDesk.matches;
+  if (macMail.hidden !== !on) macMail.hidden = !on;
+  if (!on) return;
+  const mesh = parts.pickables.find((m) => m.userData.screen === 'mac') as THREE.Mesh;
+  if (!mesh.geometry.boundingBox) mesh.geometry.computeBoundingBox();
+  const b = mesh.geometry.boundingBox!, sw = b.max.x - b.min.x, sh = b.max.y - b.min.y;
+  const toPx = (px: number, py: number) => {
+    corner.set(b.min.x + (px / MAC_WIN.W) * sw, b.max.y - (py / MAC_WIN.H) * sh, 0).applyMatrix4(mesh.matrixWorld).project(camera);
+    return [(corner.x + 1) / 2 * innerWidth, (1 - corner.y) / 2 * innerHeight];
+  };
+  const [l, t] = toPx(MAC_WIN.x, MAC_WIN.y), [r] = toPx(MAC_WIN.x + MAC_WIN.w, MAC_WIN.y + MAC_WIN.h);
+  macMail.style.transform = `translate(${l.toFixed(1)}px,${t.toFixed(1)}px) scale(${((r - l) / MAC_WIN.w).toFixed(4)})`;
+  if (macMailFocus) { macMailFocus = false; macMail.querySelector<HTMLInputElement>('input[name=name]')!.focus({ preventScroll: true }); }
+}
+macMail.addEventListener('submit', (e) => {
+  e.preventDefault();
+  const f = new FormData(macMail);
+  collect('contatto');
+  const subject = `${(f.get('subject') as string).trim() || 'Dal sito'} · ${f.get('name')}`;
+  location.href = `mailto:${MAIL}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(f.get('msg') as string)}`;
+});
+
 function contact(light = false) {
   if (light) flash('green', 2500);
+  // su computer: niente pannello, la camera va davanti al Mac e il cursore si mette nel campo del nome
+  if (onDesk.matches && entrance.done && mode !== 'game' && mode !== 'xr') { // durante l'ingresso il Mac si sta ancora montando: lì resta il pannello
+    macMailFocus = true;
+    if (focus !== 'mac') focusScreen('mac'); else wake();
+    return;
+  }
   openSheet(`
     <p class="tag">Contatti</p>
     <h2>Parliamo del tuo progetto.</h2>
@@ -900,30 +938,50 @@ function contact(light = false) {
   $('contact').addEventListener('submit', (e) => {
     e.preventDefault();
     const f = new FormData(e.target as HTMLFormElement);
+    collect('contatto');
     location.href = `mailto:${MAIL}?subject=${encodeURIComponent('Dal sito: ' + f.get('name'))}&body=${encodeURIComponent(f.get('msg') as string)}`;
   });
 }
 
 /* Quiz UX */
 
-function quiz(step = 0, score = 0) {
-  if (step === QUIZ.length) {
+// 18/12: a ogni partita domande e risposte in ordine diverso; dopo ogni risposta una riga spiega perché è giusta
+type Quiz = { q: string; a: string[]; ok: number; why: string }[];
+function shuffle<T>(arr: readonly T[]) {
+  const r = [...arr];
+  for (let i = r.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [r[i], r[j]] = [r[j], r[i]]; }
+  return r;
+}
+function newQuiz(): Quiz {
+  return shuffle(QUIZ).map((q) => {
+    const order = shuffle(q.a.map((_, i) => i));
+    return { q: q.q, a: order.map((i) => q.a[i]), ok: order.indexOf(q.ok), why: q.why };
+  });
+}
+function quiz(step = 0, score = 0, set: Quiz = newQuiz()) {
+  if (step === set.length) {
     const passed = score >= 4;
     if (passed) collect('quiz');
-    openSheet(`<p class="tag">Quiz UX</p><h2>${score} su ${QUIZ.length}</h2>
+    openSheet(`<p class="tag">Quiz UX</p><h2>${score} su ${set.length}</h2>
       <p>${passed ? 'Mente UX certificata. Il metodo lo conosci già: immagina cosa possiamo fare insieme.' : 'Niente male, ma i libri sulla scrivania aspettano. Riprova?'}</p>
       <div class="row">${passed ? '' : '<button class="cta" data-act="quiz">Riprova</button>'}<button class="pill dark" data-close>Chiudi</button></div>`);
     return;
   }
-  const q = QUIZ[step];
-  openSheet(`<p class="tag">Quiz UX · ${step + 1}/${QUIZ.length}</p><h2>${q.q}</h2>
-    <div class="answers">${q.a.map((a, i) => `<button class="answer" data-i="${i}">${a}</button>`).join('')}</div>`);
+  const q = set[step];
+  openSheet(`<p class="tag">Quiz UX · ${step + 1}/${set.length}</p><h2>${q.q}</h2>
+    <div class="answers">${q.a.map((a, i) => `<button class="answer" data-i="${i}">${a}</button>`).join('')}</div>
+    <div class="quiz-why" hidden><p aria-live="polite"></p><div class="row"><button class="cta" id="quiz-next">${step + 1 < set.length ? 'Avanti' : 'Vedi il risultato'}</button></div></div>`);
   sheetBody.querySelectorAll<HTMLButtonElement>('.answer').forEach((b) => b.addEventListener('click', () => {
     const ok = Number(b.dataset.i) === q.ok;
     b.classList.add(ok ? 'is-ok' : 'is-ko');
     sheetBody.querySelector<HTMLElement>(`.answer[data-i="${q.ok}"]`)!.classList.add('is-ok');
     sheetBody.querySelectorAll<HTMLButtonElement>('.answer').forEach((x) => (x.disabled = true));
-    setTimeout(() => sheet.open && quiz(step + 1, score + (ok ? 1 : 0)), 800); // se l'hai chiuso, non riappare
+    const why = sheetBody.querySelector<HTMLElement>('.quiz-why')!;
+    why.querySelector('p')!.innerHTML = `<strong>${ok ? 'Giusto.' : 'Non proprio.'}</strong> ${q.why}`;
+    why.hidden = false;
+    const next = $('quiz-next');
+    next.addEventListener('click', () => quiz(step + 1, score + (ok ? 1 : 0), set));
+    next.focus();
   }));
 }
 

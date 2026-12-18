@@ -39,7 +39,11 @@ const SPOTS: { near: string; dx: number; dy: number; dz: number; name: string; t
   { near: 'alieno', dx: -1.3, dy: 0.9, dz: 0.5, name: 'Phygital', text: 'Fisico e digitale in una sola esperienza, come questa.', shape: 'globe', color: 0xff4fa8 },
 ];
 
-const SIZE = 1.25; // grandezza degli ologrammi
+// 18/12: un po' più difficile (utente): ologrammi più piccoli e tenui, che ondeggiano piano, e «Aiutami» solo dopo un po'
+const SIZE = 0.95; // grandezza degli ologrammi (prima 1,25)
+const FILL = 0.28; // trasparenza del pieno (prima 0,42)
+const LINE = 0.75; // trasparenza dei bordi (prima 0,95)
+const HELP_AFTER = 12; // secondi di caccia prima che compaia «Aiutami»
 const touch = matchMedia('(pointer: coarse)').matches;
 const $ = (id: string) => document.getElementById(id)!;
 
@@ -50,6 +54,7 @@ let got = 0;
 let hunting = false;
 let helped = 0;
 let msgTimer = 0;
+let huntTime = 0; // secondi dall'inizio della caccia
 const ray = new THREE.Raycaster();
 const ndc = new THREE.Vector2();
 
@@ -80,8 +85,8 @@ function geometryFor(shape: Shape): THREE.BufferGeometry[] {
 function makeHolo(spot: (typeof SPOTS)[number], i: number) {
   const g = new THREE.Group();
   g.name = `ologramma-${i}`;
-  const fill = new THREE.MeshBasicMaterial({ color: spot.color, transparent: true, opacity: 0.42, depthWrite: false, toneMapped: false });
-  const line = new THREE.LineBasicMaterial({ color: spot.color, transparent: true, opacity: 0.95, toneMapped: false });
+  const fill = new THREE.MeshBasicMaterial({ color: spot.color, transparent: true, opacity: FILL, depthWrite: false, toneMapped: false });
+  const line = new THREE.LineBasicMaterial({ color: spot.color, transparent: true, opacity: LINE, toneMapped: false });
   const body = new THREE.Group();
   for (const geo of geometryFor(spot.shape)) {
     body.add(new THREE.Mesh(geo, fill));
@@ -95,7 +100,7 @@ function makeHolo(spot: (typeof SPOTS)[number], i: number) {
   ring.position.y = -0.95;
   g.add(ring);
   // zona di tocco più grande dell'oggetto (dita sul telefono); invisibile ma colpita dal raggio
-  const hit = new THREE.Mesh(new THREE.SphereGeometry(touch ? 1.1 : 0.85, 10, 8), new THREE.MeshBasicMaterial());
+  const hit = new THREE.Mesh(new THREE.SphereGeometry(touch ? 1.0 : 0.7, 10, 8), new THREE.MeshBasicMaterial());
   hit.visible = false;
   hit.userData.holo = i;
   g.add(hit);
@@ -120,7 +125,7 @@ function counter() {
 function showHud(extra = '') {
   card(`${counter()}${extra}
     <div class="xr-actions">
-      <button class="xr-help" type="button" id="xr-help">Aiutami</button>
+      <button class="xr-help" type="button" id="xr-help"${huntTime < HELP_AFTER ? ' hidden' : ''}>Aiutami</button>
       <button class="xr-sr" type="button" id="xr-next">Prendi il prossimo ologramma</button>
     </div>`);
   $('xr-help').addEventListener('click', help);
@@ -132,21 +137,27 @@ export function open(a: XRApi) {
   api = a;
   got = 0; helped = 0; hunting = false;
   const xr = $('xr');
-  xr.classList.remove('is-pass', 'is-done');
+  xr.classList.remove('is-done');
+  // 18/12: niente più ambiente blu: la lente è trasparente da subito e dietro al cartello si vede la scrivania
+  xr.classList.add('is-pass', 'is-intro');
   card(`<p class="tag">${INTRO.tag}</p><h2>${INTRO.title}</h2><p>${INTRO.body}</p>
-    <div class="row"><button class="cta" type="button" id="xr-start">Inizia</button></div>`);
+    <div class="xr-row"><button class="cta" type="button" id="xr-start">Inizia</button>
+    <button class="cta light" type="button" id="xr-quit">Togli il visore</button></div>`);
   xr.hidden = false;
   document.body.classList.add('is-xr'); // in alto e in basso restano solo la lente e "Togli il visore"
   const start = $('xr-start');
   start.addEventListener('click', hunt);
-  start.focus();
+  $('xr-quit').addEventListener('click', () => $('xr-exit').click()); // 18/12: nel cartello, accanto a «Inizia»
+  start.focus({ focusVisible: false } as FocusOptions); // il focus c'è (tastiera), ma senza anello attorno al pulsante nero
+  a.look();
 }
 
 function hunt() {
   if (!api) return;
   hunting = true;
+  huntTime = 0;
   const xr = $('xr');
-  xr.classList.add('is-pass'); // la lente diventa trasparente: si vede la scrivania vera
+  xr.classList.remove('is-intro'); // la lente è già trasparente: il cartello lascia il posto al contatore
   showHud(`<p class="xr-tip">${touch ? 'Tocca gli ologrammi sulla scrivania.' : 'Muovi il mouse per guardarti intorno e clicca gli ologrammi.'}</p>`);
   $('xr-next').focus({ preventScroll: true });
   group = new THREE.Group();
@@ -159,6 +170,9 @@ function hunt() {
   api.loop((dt) => {
     if (!group) return false;
     t += dt;
+    huntTime = t;
+    const helpBtn = document.getElementById('xr-help');
+    if (helpBtn && helpBtn.hidden && t >= HELP_AFTER) helpBtn.hidden = false;
     for (const h of holos) {
       const u = h.userData;
       const k = Math.max(0, Math.min(1, (t - 0.9 - u.phase * 0.25) / 0.6)); // compaiono uno dopo l'altro, a camera arrivata
@@ -166,7 +180,7 @@ function hunt() {
         u.gone += dt;
         const e = Math.min(1, u.gone / 0.55);
         h.scale.setScalar(SIZE * (1 + e * 0.9));
-        u.fill.opacity = 0.42 * (1 - e); u.line.opacity = 0.95 * (1 - e);
+        u.fill.opacity = FILL * (1 - e); u.line.opacity = LINE * (1 - e);
         if (e >= 1) h.visible = false;
         continue;
       }
@@ -174,8 +188,10 @@ function hunt() {
       h.scale.setScalar(Math.max(0.001, SIZE * (1 - Math.pow(1 - k, 3)) * boost));
       u.body.rotation.y = t * 0.9 + u.phase;
       u.body.position.y = Math.sin(t * 1.6 + u.phase) * 0.12;
+      u.body.position.x = Math.sin(t * 0.5 + u.phase) * 0.25; // ondeggia piano di lato: va inseguito un po'
+      u.hit.position.x = u.body.position.x;
       u.ring.scale.setScalar(1 + Math.sin(t * 3 + u.phase) * 0.08);
-      u.fill.opacity = 0.36 + Math.sin(t * 2.4 + u.phase) * 0.08 + (u.help ? 0.2 : 0);
+      u.fill.opacity = FILL - 0.04 + Math.sin(t * 2.4 + u.phase) * 0.08 + (u.help ? 0.25 : 0);
     }
     return true;
   });
@@ -241,7 +257,7 @@ export function close() {
   hunting = false;
   clearTimeout(msgTimer);
   const xr = $('xr');
-  xr.classList.remove('is-pass', 'is-done');
+  xr.classList.remove('is-pass', 'is-intro', 'is-done');
   document.body.classList.remove('is-xr');
   if (group && api) {
     api.scene.remove(group);

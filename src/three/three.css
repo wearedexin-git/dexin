@@ -77,8 +77,8 @@
   box-shadow: 0 0 0 100vmax #000, inset 0 0 50px 8px rgba(0, 0, 0, .8);
   display: grid; place-items: center; align-content: center; gap: 16px;
   overflow: hidden; isolation: isolate;
-  /* l'ambiente virtuale che si "accende" dentro il visore */
-  background: radial-gradient(ellipse at 50% 35%, #2a3d8f 0%, #0b1233 55%, #04060f 100%);
+  /* 18/12: lente trasparente (realtà mista): si vede la scrivania, solo un filo d'azzurro sul bordo */
+  background: radial-gradient(ellipse at 50% 50%, rgba(120, 190, 255, 0) 55%, rgba(60, 120, 255, .22) 100%);
   animation: xr-in .6s ease-out;
 }
 .xr-window::before {
@@ -95,15 +95,16 @@
 @keyframes xr-grid { to { background-position: 0 64px; } }
 @keyframes xr-in { from { box-shadow: 0 0 0 100vmax #000, inset 0 0 0 100vmax #000; } }
 .xr-card {
-  pointer-events: auto; max-width: min(420px, 80vw); padding: 22px 26px; border-radius: 22px;
-  background: rgba(255, 255, 255, .16); color: #fff; border: 1px solid rgba(255, 255, 255, .35);
-  backdrop-filter: blur(14px) saturate(1.4); -webkit-backdrop-filter: blur(14px) saturate(1.4);
-  box-shadow: 0 20px 60px rgba(0, 0, 0, .35);
+  /* 18/12: stesso vetro chiaro dei pannelli laterali (variabili in styles.css) */
+  pointer-events: auto; max-width: min(420px, 80vw); padding: 22px 26px; border-radius: 24px;
+  background: var(--glass-light); color: var(--ink); border: 1px solid var(--glass-light-edge);
+  backdrop-filter: var(--glass-light-blur); -webkit-backdrop-filter: var(--glass-light-blur);
+  box-shadow: var(--glass-light-shine), 0 20px 60px rgba(0, 0, 0, .22);
 }
 .xr-card h2 { margin: 0 0 8px; font-size: 26px; letter-spacing: -.02em; }
 .xr-card p { margin: 0 0 8px; }
-.xr-card .tag { font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .08em; opacity: .8; }
-.xr-exit { pointer-events: auto; background: #fff; color: #000; }
+.xr-card .tag { font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .08em; color: #4a4a4a; }
+.xr-exit { pointer-events: auto; }
 
 /* Quiz */
 .answers { display: grid; gap: 8px; margin-top: 12px; }
@@ -140,3 +141,58 @@
 @keyframes loader-dot { 0%, 100% { opacity: .2; transform: translateY(0); } 30% { opacity: 1; transform: translateY(-.1em); } 60% { opacity: .2; transform: translateY(0); } }
 @media (max-aspect-ratio: 1/1) { .loader-title { font-size: 7.2vw; } } /* telefono in verticale */
 @media (prefers-reduced-motion: reduce) { .loader-dots i { animation: none; opacity: 1; } .is-3d .loader, .loader-title { transition: none; } }
+/* 18/12: spiegazione dopo ogni risposta del quiz */
+.quiz-why { margin-top: 14px; }
+.quiz-why p { margin: 0; line-height: 1.45; }
+
+/* 18/12: modulo contatti sullo schermo del MacBook (solo computer). Disegnato a 640×470 come la finestra
+   della texture (devices.ts); main.ts lo sposta e lo scala sopra lo schermo quando la camera è davanti al Mac.
+   Vetro chiaro come il resto dell'interfaccia. */
+.mac-mail {
+  position: fixed; z-index: 6; left: 0; top: 0; width: 640px; height: 470px; margin: 0;
+  transform-origin: 0 0; display: flex; flex-direction: column;
+  border-radius: 14px; overflow: hidden; color: #17181a; font-size: 15px;
+  background: rgba(255, 255, 255, .78);
+  border: 1px solid rgba(255, 255, 255, .85);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .9), 0 14px 40px rgba(60, 40, 30, .28);
+  -webkit-backdrop-filter: blur(30px) saturate(180%); backdrop-filter: blur(30px) saturate(180%);
+  animation: mac-mail-in .35s ease-out;
+}
+.mac-mail[hidden] { display: none; }
+@keyframes mac-mail-in { from { opacity: 0; } }
+.mac-mail-bar { position: relative; flex: none; height: 44px; display: flex; align-items: center; justify-content: center; background: rgba(243, 241, 238, .7); border-bottom: 1px solid rgba(0, 0, 0, .05); }
+.mac-mail-dots { position: absolute; left: 16px; display: flex; gap: 7px; }
+.mac-mail-dots i { width: 13px; height: 13px; border-radius: 50%; background: #ff5f57; }
+.mac-mail-dots i:nth-child(2) { background: #febc2e; }
+.mac-mail-dots i:nth-child(3) { background: #28c840; }
+.mac-mail-title { font-weight: 600; color: #2a2a2e; }
+.mac-mail-send { position: absolute; right: 16px; width: 46px; height: 27px; border: 0; border-radius: 8px; background: #ff8a1e; display: grid; place-items: center; cursor: pointer; }
+.mac-mail-send svg { width: 17px; height: 17px; fill: #fff; }
+.mac-mail-row { display: flex; align-items: center; gap: 10px; margin: 0 24px; min-height: 38px; border-bottom: 1.5px solid rgba(0, 0, 0, .07); }
+.mac-mail-row span { color: #8a8680; font-weight: 500; }
+.mac-mail input, .mac-mail textarea { flex: 1; min-width: 0; border: 0; padding: 0; background: none; font: inherit; color: inherit; outline: none; }
+.mac-mail input::placeholder, .mac-mail textarea::placeholder { color: #a9a59f; }
+.mac-mail textarea { flex: 1; margin: 16px 24px 0; font-size: 17px; line-height: 1.6; resize: none; caret-color: #ff8a1e; }
+.mac-mail-foot { flex: none; display: flex; align-items: center; gap: 16px; padding: 14px 24px 24px; }
+.mac-mail-foot span { font-size: 13px; color: #6b6760; }
+.mac-mail-cta { height: 52px; padding: 0 32px; border: 0; border-radius: 26px; background: #ff8a1e; color: #fff; font: 700 19px/1 var(--font); cursor: pointer; transition: transform .2s, background .2s; }
+.mac-mail-cta:hover { background: #f07a0c; transform: translateY(-1px); }
+.mac-mail-send:focus-visible, .mac-mail-cta:focus-visible { outline: 2px solid #17181a; outline-offset: 2px; }
+.mac-mail-row:focus-within { border-bottom-color: #ff8a1e; }
+@media (prefers-reduced-motion: reduce) { .mac-mail { animation: none; } }
+
+/* 18/12: il modulo deve dire subito che va compilato: riga guida in alto, campi scrivibili con fondo leggero,
+   quello attivo arancio, il primo campo vuoto "respira" due volte all'arrivo, «Scrivici» si accende quando è tutto compilato */
+.mac-mail-guide { flex: none; margin: 0; padding: 9px 24px; font-size: 13.5px; font-weight: 600; color: #9a4c00; background: rgba(255, 138, 30, .12); border-bottom: 1px solid rgba(255, 138, 30, .18); }
+.mac-mail-guide span { margin-right: 4px; }
+.mac-mail-row.is-field { margin: 4px 16px 0; padding: 0 8px; border-radius: 8px; border-bottom: 0; background: rgba(0, 0, 0, .035); box-shadow: inset 0 -1.5px 0 rgba(0, 0, 0, .08); transition: background .2s, box-shadow .2s; }
+.mac-mail-row.is-field:hover { background: rgba(0, 0, 0, .055); }
+.mac-mail-row.is-field:focus-within { background: rgba(255, 138, 30, .08); box-shadow: inset 0 -2px 0 #ff8a1e; }
+.mac-mail textarea { margin: 10px 16px 0; padding: 10px 8px; border-radius: 8px; background: rgba(0, 0, 0, .035); box-shadow: inset 0 -1.5px 0 rgba(0, 0, 0, .08); transition: background .2s, box-shadow .2s; }
+.mac-mail textarea:focus { background: rgba(255, 138, 30, .08); box-shadow: inset 0 -2px 0 #ff8a1e; }
+.mac-mail input::placeholder, .mac-mail textarea::placeholder { color: #8f8a83; }
+.mac-mail-row.is-field:has(input:placeholder-shown:required):not(:focus-within) { animation: mac-mail-breathe 1.4s ease-in-out .5s 2; }
+@keyframes mac-mail-breathe { 50% { background: rgba(255, 138, 30, .16); box-shadow: inset 0 -2px 0 #ff8a1e; } }
+.mac-mail:invalid .mac-mail-cta, .mac-mail:invalid .mac-mail-send { opacity: .55; }
+.mac-mail-cta, .mac-mail-send { transition: opacity .25s, transform .2s, background .2s; }
+@media (prefers-reduced-motion: reduce) { .mac-mail-row.is-field { animation: none !important; } }

@@ -80,6 +80,24 @@
       <p class="loader-title" lang="en"><b>Human Intelligence</b><b class="out">Multiplied<i class="loader-dots"><i></i><i></i><i></i></i></b></p>
       </div>
 
+    <!-- 18/12: su computer il modulo contatti è la finestra «Nuovo messaggio» sullo schermo del MacBook (main.ts la appoggia sullo schermo) -->
+    <form class="mac-mail" id="mac-mail" aria-label="Scrivi a Dexin" hidden>
+      <div class="mac-mail-bar">
+        <span class="mac-mail-dots" aria-hidden="true"><i></i><i></i><i></i></span>
+        <span class="mac-mail-title">Nuovo messaggio</span>
+        <button class="mac-mail-send" aria-label="Invia" title="Invia"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11.5 21 4l-6.5 17-3-7.5z"/></svg></button>
+      </div>
+      <p class="mac-mail-guide"><span aria-hidden="true">✎</span> Scrivi la tua mail, quando hai finito clicca su «Scrivici»</p>
+      <p class="mac-mail-row"><span>A:</span> <b>hello@wearedexin.com</b></p>
+      <label class="mac-mail-row is-field"><span>Da:</span> <input name="name" autocomplete="name" placeholder="Il tuo nome" required></label>
+      <label class="mac-mail-row is-field"><span>Oggetto:</span> <input name="subject" value="Parliamo del tuo progetto"></label>
+      <textarea name="msg" aria-label="Messaggio" placeholder="Ciao Dexin, ho un'idea e vorrei raccontarvela…" required></textarea>
+      <div class="mac-mail-foot">
+        <button class="mac-mail-cta">Scrivici →</button>
+        <span>Si apre la tua posta con il messaggio già pronto.</span>
+      </div>
+    </form>
+
     <dialog class="sheet" id="sheet">
       <button class="close" data-close aria-label="Chiudi">×</button>
       <div id="sheet-body"></div>
