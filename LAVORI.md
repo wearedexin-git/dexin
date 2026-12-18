@@ -8,7 +8,7 @@ Questo file è la lavagna condivisa. Ogni chat o agent lo legge PRIMA di iniziar
 3. Quando inizi, scrivi "In corso" e la data nella tua riga. Quando finisci, scrivi "Fatto" e la data, e una riga di note (cosa hai cambiato).
 4. Mai comandi che cancellano o riportano indietro il lavoro: niente `git reset`, `git checkout -- <file>`, `git clean`, `git stash`, niente `rm -rf`.
 5. Commit e push: SOLO se l'utente lo chiede. Non farli di tua iniziativa.
-6. Il budget JS del 3D è ~180 KB gzip (oggi 179,88): misuralo prima e dopo se tocchi codice del 3D.
+6. Il budget JS del 3D è ~200 KB gzip (alzato da 180 il 18/12, scelta dell'utente; oggi 199,31): misuralo prima e dopo se tocchi codice del 3D.
 7. Il build va provato in una copia in /tmp: il `node_modules` della cartella è per macOS.
 8. Un solo file di pubblico riferimento per le regole del progetto: `CLAUDE.md`.
 
@@ -24,6 +24,8 @@ Questo file è la lavagna condivisa. Ogni chat o agent lo legge PRIMA di iniziar
 | Pubblicazione | `vite.config.ts`, `.github/`, `README.md` | decisione dell'utente | In pausa | GitHub Pages pronta, non attiva |
 
 ## Registro (una riga per evento, la più recente in alto)
+- 18/12: Budget del JS principale alzato da ~180 a ~200 KB gzip, scelta dell'utente (al posto della strada 2, oggetti come file 3D). Aggiornati `CLAUDE.md` e la regola 6 qui sopra. Oggi 199,31: il margine è quasi zero, ogni oggetto nuovo va pesato.
+- 18/12: Peso del JS d'avvio (`main.ts`, nuovi `panels.ts` e `collezione.ts`, `content.ts` senza la lista dei collezionabili): testi e pannelli (collezione, biglietto, testi degli oggetti, quiz, regole e fine del beer pong, contatti su telefono) si scaricano a parte, a fine ingresso quando il browser è libero o subito al primo clic; i passaggi finali (`post.ts`) si scaricano a parte sotto al nero del loader. Nulla cambia a vista. Main 205,93 → 199,31 KB gzip (+ `panels` 4,19 e `post` 3,53 a parte). Ancora 19 KB sopra il budget: il grosso è Three.js (~160 KB) e gli oggetti della scena. Provato a 1200×800 e 375×812: collezione, testi, quiz con spiegazione, regole e fine partita, «Parliamo» → Mac, contatti sul telefono, beer pong 6/6, render ~2,9 ms, nessun errore in console.
 - 18/12: Riga guida del modulo sul Mac (`index.html`) con il testo dell'utente: «Scrivi la tua mail, quando hai finito clicca su «Scrivici»».
 - 18/12: Modulo sul MacBook più chiaro da compilare (`index.html`, `src/three/three.css`): riga guida arancio sotto la barra («Scrivi qui il tuo nome e il messaggio, poi premi «Scrivici»»), campi scrivibili con fondo leggero e quello attivo arancio, il campo del nome vuoto pulsa due volte all'arrivo, «Scrivici» e l'aeroplanino restano spenti finché nome e messaggio non sono scritti. Provato a 1200×800.
 - 18/12: Contatti sul MacBook, solo computer (`index.html`, `src/three/main.ts`, `src/three/three.css`; approvato dall'utente): la finestra «Nuovo messaggio» sullo schermo del Mac è ora un modulo HTML vero (A: hello@wearedexin.com, Da, Oggetto, messaggio, «Scrivici →» e l'aeroplanino), appoggiato e scalato sulla finestra disegnata quando la camera è ferma davanti al Mac. Il pulsante Contatti, il menu e il clic sul Mac portano lì e mettono il cursore nel nome; invio = mailto come prima e «Primo contatto». Telefono, tablet touch e clic durante l'ingresso: resta il pannello dal basso/laterale. Provato a 1200×800 e 375×812, Esc torna alla scrivania. Beer pong non toccato; invio non provato fino in fondo per non aprire Mail.

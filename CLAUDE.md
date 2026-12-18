@@ -14,7 +14,7 @@ Riferimento per la costruzione e l'animazione degli oggetti: pradiplabs.dev (for
 - **Commit solo quando l'utente lo chiede.** I messaggi di commit sono in italiano e descrivono cosa cambia a vista.
 - Si lavora **un oggetto alla volta**, confrontandolo con la foto.
 - **Divano, personaggi e alieno: non toccarli** finché l'utente non decide.
-- Budget: JavaScript ~180 KB gzip (oggi 178,6 KB), ~3 ms per fotogramma. Non aggiungere dipendenze pesanti
+- Budget: JavaScript ~200 KB gzip per il file principale (alzato da 180 il 18/12, scelta dell'utente; oggi 199,3 KB), ~3 ms per fotogramma. Non aggiungere dipendenze pesanti
   (es. RectAreaLight costa 240 KB: si usa uno SpotLight molto sfumato).
 
 ## Stack e comandi
@@ -32,7 +32,9 @@ npm run build    # tsc --noEmit + build in dist/
 | `src/three/props.ts` | Poster, visori, vinile, divano con i personaggi, omino, libri, alieno |
 | `src/three/music.ts` | Lettore musicale dell'iPad: brani generati con WebAudio |
 | `src/three/zones.ts` | Zone (inquadrature della camera) e appartenenza degli oggetti |
-| `src/three/content.ts` | Testi dei pannelli, collezionabili e quiz (**segnaposto da sostituire**) |
+| `src/three/content.ts` | Testi dei pannelli e quiz (**segnaposto da sostituire**); si scarica a parte |
+| `src/three/collezione.ts` | Elenco dei 6 collezionabili con indizi (serve all'avvio) |
+| `src/three/panels.ts` | HTML dei pannelli laterali e quiz, scaricato a parte a fine ingresso o al primo clic |
 | `src/three/game.ts` | Beer pong sul mobile |
 | `src/three/main.ts` | Camera, render solo su richiesta, interazioni, ombre di contatto (`CONTACT`), modalità visore |
 | `src/three/intro.ts` | Ingresso animato degli oggetti |

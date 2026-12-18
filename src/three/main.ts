@@ -3,8 +3,8 @@ import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment
 import { buildScene, type LightId } from './scene';
 import type { BeerPong } from './game'; // il gioco si scarica solo quando qualcuno lo avvia
 import { DEFAULT_DIR, instant, LABELS, objectZone, zones, type Zone, type ZoneId } from './zones';
-import { collectibles, INFO, METODO, PRIZE, QUIZ } from './content';
-import { createPost } from './post';
+import { collectibles } from './collezione';
+import type * as Panels from './panels'; // testi dei pannelli: si scaricano a parte (vedi ui())
 import { createIntro } from './intro';
 import { onPadChange, padStop, padTouch } from './devices';
 import { isMuted, mountSoundButton, onSoundChange, sounds } from './sounds';
@@ -123,7 +123,25 @@ const isHidden = (o: THREE.Object3D | null) => { for (; o; o = o.parent) if (HID
 for (let i = parts.pickables.length - 1; i >= 0; i--) if (isHidden(parts.pickables[i])) parts.pickables.splice(i, 1);
 
 const camera = new THREE.PerspectiveCamera(30, 1, 0.1, 150);
-const post = createPost(renderer, scene, camera);
+/* 18/12 peso: i passaggi finali (antialiasing, correzione colore, occlusione: post.ts) si scaricano a parte, mentre si
+   costruisce la scena sotto al nero del loader; il primo fotogramma visibile li aspetta già (warmUp), quindi a vista non cambia nulla.
+   Se senza rete non arrivano, si disegna la scena direttamente. */
+const post = (() => {
+  let real: ReturnType<typeof import('./post').createPost> | null = null;
+  let aoOn = true;
+  const ready = import('./post').then((m) => {
+    real = m.createPost(renderer, scene, camera);
+    real.setAO(aoOn);
+    real.setSize(innerWidth, innerHeight);
+    return real.ready;
+  }).catch(() => { /* il sito funziona lo stesso */ });
+  return {
+    ready,
+    render: () => (real ? real.render() : renderer.render(scene, camera)),
+    setSize: (w: number, h: number) => real?.setSize(w, h),
+    setAO: (on: boolean) => { aoOn = on; real?.setAO(on); },
+  };
+})();
 
 /* 15/12 prestazioni: ombre calcolate solo quando servono.
  * La scrivania è quasi sempre ferma e il sole non si muove: la mappa delle ombre resta valida finché nessun oggetto
@@ -636,24 +654,10 @@ function collect(id: string) {
 
 /** 15/12: pannello ✦ con cosa hai trovato e un indizio per ciò che manca; a 6/6 riapre il biglietto */
 function showEggs() {
-  const done = found.size === collectibles.length;
-  openSheet(`<p class="tag">Collezione</p><h2>${found.size} su ${collectibles.length}</h2>
-    <div class="eggs-bar" aria-hidden="true">${collectibles.map((_, i) => `<span class="${i < found.size ? 'is-found' : ''}"></span>`).join('')}</div>
-    <ul class="eggs">${collectibles.map((c) => found.has(c.id)
-      ? `<li class="is-found"><span aria-hidden="true">✦</span> ${c.name}</li>`
-      : `<li><span aria-hidden="true">✧</span> <span class="clue"><span class="sr">Da trovare. Indizio: </span>${c.clue}</span></li>`).join('')}</ul>
-    ${done
-      ? '<div class="row"><button class="cta" id="prize-btn">Rileggi il biglietto</button></div>'
-      : `<p class="muted">Trovali tutti e ${collectibles.length}: il team ha lasciato una sorpresa. È solo un gioco, il resto del sito si vede comunque.</p>`}`);
-  document.getElementById('prize-btn')?.addEventListener('click', showPrize);
+  sheetFrom((u) => u.eggs(found), true).then(() => document.getElementById('prize-btn')?.addEventListener('click', showPrize));
 }
 
-function showPrize() {
-  const subject = encodeURIComponent(`Parola d'ordine: ${PRIZE.code}`);
-  openSheet(`<p class="tag">${PRIZE.tag}</p><div class="prize"><h2>${PRIZE.title}</h2>${PRIZE.body}
-    <p class="prize-code">${PRIZE.code}</p><p class="prize-sign">${PRIZE.sign}</p></div>
-    <div class="row"><a class="cta" href="mailto:${MAIL}?subject=${subject}">Prenota il caffè</a><button class="pill dark" data-close>Chiudi</button></div>`);
-}
+function showPrize() { sheetFrom((u) => u.prize(MAIL), true); }
 
 /* ---------- Animazioni degli oggetti ---------- */
 
@@ -709,16 +713,11 @@ function activate(id: string) {
   else if (id === 'tazza') { sounds.cup(); const m = rootOf('tazza'); if (m && !m.userData.hop) { m.userData.hop = 1; hop(m, 0.12, 0); setTimeout(() => (m.userData.hop = 0), 750); } } // 15/12: tintinnio e saltello
   else if (id === 'libri') {
     pullBook(props.books[4]);
-    openSheet(`<p class="tag">${METODO.tag}</p><h2>${METODO.title}</h2><p>${METODO.body}</p>
-      <div class="row"><button class="cta" data-act="quiz">Fai il quiz (5 domande)</button></div>`);
+    sheetFrom((u) => u.metodo(), true);
   } else if (id.startsWith('persona-')) {
     bobble(props.heads[id]);
-    const i = INFO[id];
-    setTimeout(() => openSheet(`<p class="tag">${i.tag}</p><h2>${i.title}</h2><p>${i.body}</p>`), 450);
-  } else if (INFO[id]) {
-    const i = INFO[id];
-    openSheet(`<p class="tag">${i.tag}</p><h2>${i.title}</h2><p>${i.body}</p>`);
-  }
+    setTimeout(() => sheetFrom((u) => u.info(id), true), 450);
+  } else sheetFrom((u) => u.info(id)); // poster, divano…: gli oggetti senza testo non aprono nulla
 }
 
 /* Lavagna da disegnare: il codice si scarica solo al primo clic (o all'avvio se c'è già un disegno salvato) */
@@ -781,14 +780,7 @@ async function startGame() {
       onTip: (t) => { $('game-tip').textContent = t; },
       onEnd: (win, hits, used, best, isRecord) => setTimeout(() => {
         collect('beerpong'); // 15/12: conta una partita finita, vinta o persa (non serve vincere)
-        // 15/12: record salvato sul dispositivo (meglio vincere, poi meno palline o più bicchieri)
-        const rec = isRecord ? '<strong>Nuovo record!</strong>'
-          : best ? (best.win ? `Il tuo record: sei bicchieri con ${best.balls} palline.` : `Il tuo record: ${best.hits} bicchieri su 6.`) : '';
-        openSheet(win
-          ? `<p class="tag">Beer pong</p><h2>Tutti dentro.</h2><p>Sei bicchieri con ${used} palline. ${rec}</p><p>Con questa mira, parliamo del tuo progetto?</p>
-             <div class="row"><button class="cta" data-act="contact">Parliamo</button><button class="pill dark" data-act="retry">Rigioca</button><button class="pill dark" data-act="exit">Torna alla zona</button></div>`
-          : `<p class="tag">Beer pong</p><h2>Palline finite.</h2><p>${hits} bicchieri su 6. ${rec}</p><p>Ancora uno? O intanto parliamo del tuo progetto: la mira si allena, le idee pure.</p>
-             <div class="row"><button class="cta" data-act="retry">Riprova</button><button class="pill dark" data-act="contact">Parliamo</button><button class="pill dark" data-act="exit">Torna alla zona</button></div>`);
+        sheetFrom((u) => u.gameEnd(win, hits, used, best, isRecord), true);
       }, 500),
     });
   } catch { mode = 'zone'; lensTarget.yellow = IDLE.yellow; toast('Il gioco non si è caricato. Riprova tra poco.'); return; }
@@ -812,19 +804,7 @@ async function startGame() {
 }
 
 /** 15/12: schermata con le regole del beer pong: si apre all'inizio di ogni partita e dal pulsante "Regole" */
-function showRules() {
-  const touch = matchMedia('(hover:none)').matches;
-  const drag = touch ? 'il dito' : 'il mouse';
-  openSheet(`<p class="tag">Beer pong</p><h2>Come si gioca</h2>
-    <ol class="rules">
-      <li><strong>Tira indietro</strong>: tieni premuto e trascina ${drag} verso il basso, come una fionda. Più trascini, più la pallina va lontano.</li>
-      <li><strong>Mira</strong>: sposta ${drag} a destra o a sinistra per cambiare direzione. I puntini bianchi ti mostrano l'inizio del tiro.</li>
-      <li><strong>Lascia</strong> e la pallina parte.</li>
-    </ol>
-    <p><strong>Obiettivo:</strong> mandare una pallina in tutti e 6 i bicchieri. Hai 10 palline. Vale anche il rimbalzo sul tavolo, e se colpisci il bordo la pallina può ancora entrare.</p>
-    ${touch ? '' : '<p class="small">Da tastiera: Invio o Spazio per un tiro dritto.</p>'}
-    <div class="row"><button class="cta" data-act="play">Gioca</button></div>`);
-}
+function showRules() { sheetFrom((u) => u.rules(matchMedia('(hover:none)').matches), true); }
 
 function exitGame() {
   if (mode !== 'game') return;
@@ -862,9 +842,8 @@ function enterXR() {
       complete: () => collect('visore'), // 18/12: la caccia agli ologrammi conta nella collezione
     });
   }).catch(() => {
-    // senza rete il modulo non arriva: resta il cartello di prima
-    const i = INFO.xr;
-    $('xr-body').innerHTML = `<p class="tag">${i.tag}</p><h2>${i.title}</h2><p>${i.body}</p>`;
+    // senza rete il modulo non arriva: resta il cartello di prima (testo dai pannelli, se già scaricati)
+    ui().then((u) => { $('xr-body').innerHTML = u.info('xr') ?? ''; }).catch(() => {});
     xrEl.hidden = false;
     $('xr-exit').focus();
   }));
@@ -926,66 +905,28 @@ function contact(light = false) {
     if (focus !== 'mac') focusScreen('mac'); else wake();
     return;
   }
-  openSheet(`
-    <p class="tag">Contatti</p>
-    <h2>Parliamo del tuo progetto.</h2>
-    <p>Scrivici a <a href="mailto:${MAIL}">${MAIL}</a>, oppure usa il modulo: si apre la tua posta con il messaggio già pronto.</p>
-    <form class="form" id="contact">
-      <label>Nome <input name="name" autocomplete="name" required></label>
-      <label>Di cosa hai bisogno? <textarea name="msg" rows="3" required></textarea></label>
-      <button class="cta">Scrivi la mail</button>
-    </form>`);
-  $('contact').addEventListener('submit', (e) => {
+  sheetFrom((u) => u.contact(MAIL), true).then(() => $('contact')?.addEventListener('submit', (e) => {
     e.preventDefault();
     const f = new FormData(e.target as HTMLFormElement);
     collect('contatto');
     location.href = `mailto:${MAIL}?subject=${encodeURIComponent('Dal sito: ' + f.get('name'))}&body=${encodeURIComponent(f.get('msg') as string)}`;
-  });
-}
-
-/* Quiz UX */
-
-// 18/12: a ogni partita domande e risposte in ordine diverso; dopo ogni risposta una riga spiega perché è giusta
-type Quiz = { q: string; a: string[]; ok: number; why: string }[];
-function shuffle<T>(arr: readonly T[]) {
-  const r = [...arr];
-  for (let i = r.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [r[i], r[j]] = [r[j], r[i]]; }
-  return r;
-}
-function newQuiz(): Quiz {
-  return shuffle(QUIZ).map((q) => {
-    const order = shuffle(q.a.map((_, i) => i));
-    return { q: q.q, a: order.map((i) => q.a[i]), ok: order.indexOf(q.ok), why: q.why };
-  });
-}
-function quiz(step = 0, score = 0, set: Quiz = newQuiz()) {
-  if (step === set.length) {
-    const passed = score >= 4;
-    if (passed) collect('quiz');
-    openSheet(`<p class="tag">Quiz UX</p><h2>${score} su ${set.length}</h2>
-      <p>${passed ? 'Mente UX certificata. Il metodo lo conosci già: immagina cosa possiamo fare insieme.' : 'Niente male, ma i libri sulla scrivania aspettano. Riprova?'}</p>
-      <div class="row">${passed ? '' : '<button class="cta" data-act="quiz">Riprova</button>'}<button class="pill dark" data-close>Chiudi</button></div>`);
-    return;
-  }
-  const q = set[step];
-  openSheet(`<p class="tag">Quiz UX · ${step + 1}/${set.length}</p><h2>${q.q}</h2>
-    <div class="answers">${q.a.map((a, i) => `<button class="answer" data-i="${i}">${a}</button>`).join('')}</div>
-    <div class="quiz-why" hidden><p aria-live="polite"></p><div class="row"><button class="cta" id="quiz-next">${step + 1 < set.length ? 'Avanti' : 'Vedi il risultato'}</button></div></div>`);
-  sheetBody.querySelectorAll<HTMLButtonElement>('.answer').forEach((b) => b.addEventListener('click', () => {
-    const ok = Number(b.dataset.i) === q.ok;
-    b.classList.add(ok ? 'is-ok' : 'is-ko');
-    sheetBody.querySelector<HTMLElement>(`.answer[data-i="${q.ok}"]`)!.classList.add('is-ok');
-    sheetBody.querySelectorAll<HTMLButtonElement>('.answer').forEach((x) => (x.disabled = true));
-    const why = sheetBody.querySelector<HTMLElement>('.quiz-why')!;
-    why.querySelector('p')!.innerHTML = `<strong>${ok ? 'Giusto.' : 'Non proprio.'}</strong> ${q.why}`;
-    why.hidden = false;
-    const next = $('quiz-next');
-    next.addEventListener('click', () => quiz(step + 1, score + (ok ? 1 : 0), set));
-    next.focus();
   }));
 }
 
 /* ---------- Pannelli, menu e messaggi ---------- */
+
+/* 18/12 peso: il contenuto dei pannelli (panels.ts con i testi di content.ts) non serve all'avvio. Si scarica a parte:
+   a fine ingresso, quando il browser è libero, oppure subito al primo clic che apre un pannello. */
+let panels: Promise<typeof Panels> | undefined;
+function ui() {
+  return (panels ??= import('./panels').catch((err) => { panels = undefined; throw err; })); // senza rete si riprova al clic dopo
+}
+/** apre un pannello con l'HTML scritto in panels.ts; con `warn` avvisa se senza rete non si è potuto scaricare */
+function sheetFrom(html: (u: typeof Panels) => string | undefined, warn = false) {
+  return ui().then((u) => { const h = html(u); if (h) openSheet(h); }, () => { if (warn) toast('Il pannello non si è caricato. Riprova tra poco.'); });
+}
+const quiz = () => ui().then((u) => u.quiz({ openSheet, sheetBody, collect }), () => toast('Il quiz non si è caricato. Riprova tra poco.'));
+
 
 function openSheet(html: string) {
   sheetBody.innerHTML = html;
@@ -1106,6 +1047,9 @@ const entrance = createIntro(
       lift.clear(); // le basi per il "sollevamento" al passaggio si leggono ora, a oggetti fermi
       showChair(); // la sedia torna a seguire le sue regole (si vede solo nella vista d'insieme orizzontale)
       lampIntro(); // luce della lampada di nuovo piena
+      // 18/12 peso: i testi dei pannelli si scaricano ora, a scena ferma, così al primo clic sono già pronti
+      const idle = (f: () => void) => ('requestIdleCallback' in window ? requestIdleCallback(f, { timeout: 4000 }) : setTimeout(f, 1500));
+      idle(() => { ui().catch(() => {}); });
       if (startZone !== 'hub') goZone(startZone);
       else if (guide) {
         // suggerimento d'avvio (7 s); se il visitatore non tocca nulla, a 9 s un solo invito sulla zona Gioco & contatti

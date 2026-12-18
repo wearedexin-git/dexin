@@ -1,16 +1,7 @@
 // Testi dei pannelli. 15/12: scritti dal PDF di presentazione di Dexin; restano da completare le bio del team (servono i ruoli).
 
-/** 15/12: ogni oggetto ha un indizio, mostrato nel pannello ✦ finché non lo trovi. Indizi, non soluzioni (scelta utente) */
-export const collectibles = [
-  { id: 'alieno', name: "L'alieno", clue: 'Qualcuno sulla scrivania non è di questo pianeta.' },
-  { id: 'omino', name: "L'omino rosso", clue: 'Un piccolo spettatore controlla i lavori, come i pensionati ai cantieri.' },
-  // 18/12: conta solo quando scrivi davvero il messaggio dal modulo (prima bastava un clic sul MacBook)
-  { id: 'contatto', name: 'Primo contatto', clue: 'Ogni bella collaborazione comincia con due parole: scrivile tu.' },
-  // 18/12: la caccia agli ologrammi ora conta; prende il posto di «Giorno e notte» (bastava un clic sulla lampada)
-  { id: 'visore', name: 'Occhi phygital', clue: 'Certe cose sulla scrivania si vedono solo con gli occhi giusti.' },
-  { id: 'beerpong', name: 'Giocatore di beer pong', clue: 'Sei bicchieri aspettano qualcuno con un po\' di mira.' },
-  { id: 'quiz', name: 'Mente UX', clue: 'Chi legge tanto, sa anche rispondere.' },
-] as const;
+// 18/12: la lista dei collezionabili (nomi e indizi) sta in `collezione.ts`: serve già all'avvio per il contatore ✦,
+// mentre questi testi si scaricano solo quando si apre un pannello (vedi `panels.ts`).
 
 /** 15/12: la sorpresa a 6/6, un biglietto del team con l'invito al caffè (testo da rivedere con il team) */
 export const PRIZE = {
