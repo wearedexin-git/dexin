@@ -195,6 +195,23 @@ export class BeerPong {
     this.throwBall({ x: -side * unit * 0.3, y: power * unit });
   }
 
+  /** 18/12 tastiera: frecce su/giù per la forza, destra/sinistra per la direzione (si vedono i puntini del tiro), Invio o Spazio per tirare.
+   *  Restituisce true se il tasto è stato usato dal gioco. */
+  private kb = { p: 0.55, s: 0 };
+  key(k: string) {
+    if (!this.canThrow()) return false;
+    const kb = this.kb;
+    if (k === 'Enter' || k === ' ') { this.aim = null; this.keyboardThrow(kb.p, kb.s); return true; }
+    if (k === 'ArrowUp' || k === 'ArrowDown') kb.p = Math.min(0.75, Math.max(0.07, Math.round((kb.p + (k === 'ArrowUp' ? 0.02 : -0.02)) * 100) / 100));
+    else if (k === 'ArrowLeft' || k === 'ArrowRight') kb.s = Math.min(3.2, Math.max(-3.2, Math.round((kb.s + (k === 'ArrowRight' ? 0.2 : -0.2)) * 10) / 10));
+    else return false;
+    const unit = this.unit();
+    this.aim = { x: -kb.s * unit * 0.3, y: kb.p * unit };
+    this.hooks.onTip(`Forza ${Math.round(kb.p * 100)} · direzione ${kb.s > 0 ? '→ ' : kb.s < 0 ? '← ' : ''}${kb.s ? Math.abs(kb.s).toFixed(1) : 'dritta'} · Invio per tirare`);
+    this.hooks.wake();
+    return true;
+  }
+
   private canThrow() {
     return this.active && !this.over && !this.ball && !this.sink && this.left > 0 && this.dealT >= 1.4;
   }

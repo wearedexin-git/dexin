@@ -196,3 +196,74 @@
 .mac-mail:invalid .mac-mail-cta, .mac-mail:invalid .mac-mail-send { opacity: .55; }
 .mac-mail-cta, .mac-mail-send { transition: opacity .25s, transform .2s, background .2s; }
 @media (prefers-reduced-motion: reduce) { .mac-mail-row.is-field { animation: none !important; } }
+
+/* 18/12 accessibilità (analisi WCAG): modulo sul Mac leggibile. Testo nero sull'arancio (8,9:1, prima bianco 2,4:1);
+   «Da:» e «Oggetto:» più scuri; linea del campo attivo in arancio scuro (4,3:1 sul bianco); il pulsante "non ancora pronto"
+   è arancio chiaro con testo nero invece che semitrasparente. */
+.mac-mail-cta { color: #17181a; }
+.mac-mail-cta:hover { background: #ff9a3c; }
+.mac-mail-send svg { fill: #17181a; }
+.mac-mail-row span { color: #5a5650; }
+.mac-mail input::placeholder, .mac-mail textarea::placeholder { color: #736e67; }
+.mac-mail-row.is-field:focus-within, .mac-mail textarea:focus { box-shadow: inset 0 -2px 0 #c25e00; }
+.mac-mail-row:focus-within { border-bottom-color: #c25e00; }
+.mac-mail textarea { caret-color: #c25e00; }
+.mac-mail:invalid .mac-mail-cta, .mac-mail:invalid .mac-mail-send { opacity: 1; background: #fbd3ad; }
+.mac-mail-send:focus-visible, .mac-mail-cta:focus-visible { outline: 3px solid #17181a; outline-offset: 3px; }
+@keyframes mac-mail-breathe { 50% { background: rgba(255, 138, 30, .16); box-shadow: inset 0 -2px 0 #c25e00; } }
+
+/* 18/12 accessibilità: su telefono e tablet (niente mouse) le etichette si vedono sempre: le zone nella vista d'insieme,
+   gli oggetti dentro una zona. Prima comparivano solo al passaggio del mouse, quindi sul telefono non si vedevano mai. */
+@media (hover: none) {
+  #labels:not(.is-off) .label3d:not([hidden]) { opacity: 1; pointer-events: auto; }
+}
+.sheet .mail-help { margin-bottom: 16px; }
+/* su telefono e tablet in verticale le 5 zone, che sulla scena si sovrapporrebbero, diventano una riga di pulsanti in basso
+   (sul pavimento vuoto) che scorre di lato col dito. Solo nella vista d'insieme: dentro una zona le etichette restano sugli oggetti. */
+@media (hover: none) and (max-width: 600px), (hover: none) and (max-aspect-ratio: 1/1) {
+  #labels:has(.is-zone:not([hidden])) {
+    inset: auto 0 max(72px, calc(env(safe-area-inset-bottom) + 56px)) 0;
+    display: flex; gap: 8px; overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x proximity;
+    padding: 4px 16px; scroll-padding: 0 16px; scrollbar-width: none;
+    pointer-events: auto; touch-action: pan-x;
+    -webkit-mask-image: linear-gradient(90deg, transparent, #000 16px, #000 calc(100% - 28px), transparent);
+    mask-image: linear-gradient(90deg, transparent, #000 16px, #000 calc(100% - 28px), transparent);
+  }
+  #labels:has(.is-zone:not([hidden]))::-webkit-scrollbar { display: none; }
+  #labels.is-off { pointer-events: none; }
+  #labels .label3d.is-zone { position: static; flex: none; transform: none !important; scroll-snap-align: start; }
+  #labels .label3d.is-zone .dot { display: none; }
+  #labels .label3d.is-zone .text, #labels .label3d.is-zone.flip .text { position: static; transform: none; min-height: 44px; display: flex; align-items: center; padding: 0 16px; }
+}
+.sheet .mail-copy { display: block; width: 100%; margin-top: 8px; padding: 10px 12px; border-radius: 10px; border: 1px solid rgba(0, 0, 0, .25); background: rgba(255, 255, 255, .7); color: var(--ink); font: inherit; resize: vertical; }
+
+/* 18/12: testo solo per i lettori di schermo */
+.sr { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+/* 18/12 quiz: segno e parola accanto alla risposta giusta e a quella sbagliata */
+.answer { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.answer-mark { flex: none; font-size: 13px; font-weight: 700; }
+.answer.is-ok .answer-mark { color: #145c2e; }
+.answer.is-ko .answer-mark { color: #8f1d17; }
+.answer:disabled { color: var(--ink); opacity: 1; }
+
+/* 18/12 accessibilità: testo sul vetro sempre leggibile, qualunque cosa ci sia dietro.
+   Il vetro resta (scelta dell'utente), copre solo un po' di più; i grigi piccoli diventano più scuri. */
+:root {
+  --glass: rgba(24, 24, 26, .6);
+  --glass-light: linear-gradient(160deg, rgba(255, 255, 255, .76), rgba(255, 255, 255, .62));
+}
+.sheet .tag, .xr-card .tag { color: #333; }
+.sheet .muted { color: #2e2e2e; }
+#sheet .small { opacity: 1; color: #333; }
+.eggs li { color: #4d4d4d; }
+.eggs li .clue { color: #333; }
+.menu-legal { font-size: 12px; opacity: 1; color: rgba(255, 255, 255, .92); }
+.foot3d .classico { opacity: 1; }
+
+/* 18/12 accessibilità: anello del focus ben visibile, scuro sul vetro chiaro e bianco su quello scuro */
+.close:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
+.sheet .pill:focus-visible, .sheet a:focus-visible, .answer:focus-visible, .xr-card button:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
+.form input:focus-visible, .form textarea:focus-visible, .sheet .mail-copy:focus-visible { outline: 3px solid var(--ink); outline-offset: 1px; }
+@media (prefers-reduced-transparency: reduce) { :root { --glass: rgba(0, 0, 0, .82); } }
+/* 18/12: niente dissolvenza all'apertura del modulo sul Mac: a metà dissolvenza si vedeva sotto il testo disegnato sullo schermo (testo doppio) */
+.mac-mail { animation: none; }

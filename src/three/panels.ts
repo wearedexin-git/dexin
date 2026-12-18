@@ -58,7 +58,7 @@ export function rules(touch: boolean) {
       <li><strong>Lascia</strong> e la pallina parte.</li>
     </ol>
     <p><strong>Obiettivo:</strong> mandare una pallina in tutti e 6 i bicchieri. Hai 10 palline. Vale anche il rimbalzo sul tavolo, e se colpisci il bordo la pallina può ancora entrare.</p>
-    ${touch ? '' : '<p class="small">Da tastiera: Invio o Spazio per un tiro dritto.</p>'}
+    ${touch ? '' : '<p class="small">Da tastiera: frecce su e giù per la forza, destra e sinistra per la direzione, Invio o Spazio per tirare.</p>'}
     <div class="row"><button class="cta" data-act="play">Gioca</button></div>`;
 }
 
@@ -101,11 +101,15 @@ export function quiz(ctx: QuizCtx, step = 0, score = 0, set: Quiz = newQuiz()) {
   const q = set[step];
   openSheet(`<p class="tag">Quiz UX · ${step + 1}/${set.length}</p><h2>${q.q}</h2>
     <div class="answers">${q.a.map((a, i) => `<button class="answer" data-i="${i}">${a}</button>`).join('')}</div>
-    <div class="quiz-why" hidden><p aria-live="polite"></p><div class="row"><button class="cta" id="quiz-next">${step + 1 < set.length ? 'Avanti' : 'Vedi il risultato'}</button></div></div>`);
+    <div class="quiz-why" hidden><p id="quiz-why-text"></p><div class="row"><button class="cta" id="quiz-next" aria-describedby="quiz-why-text">${step + 1 < set.length ? 'Avanti' : 'Vedi il risultato'}</button></div></div>`);
   sheetBody.querySelectorAll<HTMLButtonElement>('.answer').forEach((b) => b.addEventListener('click', () => {
     const ok = Number(b.dataset.i) === q.ok;
     b.classList.add(ok ? 'is-ok' : 'is-ko');
-    sheetBody.querySelector<HTMLElement>(`.answer[data-i="${q.ok}"]`)!.classList.add('is-ok');
+    if (!ok) b.insertAdjacentHTML('beforeend', '<span class="answer-mark"><span aria-hidden="true">✗</span> sbagliata</span>');
+    const right = sheetBody.querySelector<HTMLElement>(`.answer[data-i="${q.ok}"]`)!;
+    right.classList.add('is-ok');
+    // 18/12: giusta e sbagliata non solo a colori: segno e parola, per chi non distingue verde e rosso
+    right.insertAdjacentHTML('beforeend', '<span class="answer-mark"><span aria-hidden="true">✓</span> giusta</span>');
     sheetBody.querySelectorAll<HTMLButtonElement>('.answer').forEach((x) => (x.disabled = true));
     const why = sheetBody.querySelector<HTMLElement>('.quiz-why')!;
     why.querySelector('p')!.innerHTML = `<strong>${ok ? 'Giusto.' : 'Non proprio.'}</strong> ${q.why}`;
@@ -113,5 +117,32 @@ export function quiz(ctx: QuizCtx, step = 0, score = 0, set: Quiz = newQuiz()) {
     const next = document.getElementById('quiz-next')!;
     next.addEventListener('click', () => quiz(ctx, step + 1, score + (ok ? 1 : 0), set));
     next.focus();
+  }));
+}
+
+/* 18/12: dopo «Scrivici». Il programma di posta si apre solo se è configurato sul dispositivo: per chi usa la posta
+   dal browser ci sono Gmail e Outlook con la mail già pronta, oppure si copiano indirizzo e messaggio. */
+export function mailHelp(ctx: Pick<QuizCtx, 'openSheet' | 'sheetBody'>, to: string, subject: string, body: string) {
+  const q = (s: string) => encodeURIComponent(s);
+  const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
+  ctx.openSheet(`<p class="tag">Contatti</p><h2>La tua mail è pronta.</h2>
+    <p>Se si è aperto il tuo programma di posta, premi Invia lì. Se non si è aperto nulla, scegli qui sotto.</p>
+    <div class="row mail-help">
+      <a class="cta" href="https://mail.google.com/mail/?view=cm&fs=1&to=${to}&su=${q(subject)}&body=${q(body)}" target="_blank" rel="noopener">Apri in Gmail</a>
+      <a class="cta" href="https://outlook.live.com/mail/0/deeplink/compose?to=${to}&subject=${q(subject)}&body=${q(body)}" target="_blank" rel="noopener">Apri in Outlook</a>
+    </div>
+    <p>Oppure copia e incolla dove preferisci:</p>
+    <div class="row"><button class="pill dark" data-copy="${esc(to)}">Copia l'indirizzo</button><button class="pill dark" data-copy="${esc(`${subject}\n\n${body}`)}">Copia il messaggio</button></div>
+    <p aria-live="polite"></p>`);
+  const out = ctx.sheetBody.querySelector<HTMLElement>('[aria-live]')!;
+  ctx.sheetBody.querySelectorAll<HTMLButtonElement>('[data-copy]').forEach((b) => b.addEventListener('click', () => {
+    const text = b.dataset.copy!, what = b.textContent!.replace('Copia ', '');
+    // se il browser non permette di copiare, il testo compare già selezionato: basta ⌘C / Ctrl+C (o tieni premuto sul telefono)
+    const fail = () => {
+      out.innerHTML = `Copia tu ${what}: è già selezionato qui sotto.<textarea class="mail-copy" readonly rows="${Math.min(6, text.split('\n').length + 1)}"></textarea>`;
+      const t = out.querySelector('textarea')!; t.value = text; t.focus(); t.select();
+    };
+    const ok = () => { out.textContent = `Fatto: ${what} è copiato. Ora puoi incollarlo.`; };
+    if (navigator.clipboard) navigator.clipboard.writeText(text).then(ok, fail); else fail();
   }));
 }

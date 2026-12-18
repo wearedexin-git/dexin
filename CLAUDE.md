@@ -36,6 +36,7 @@ npm run build    # tsc --noEmit + build in dist/
 | `src/three/collezione.ts` | Elenco dei 6 collezionabili con indizi (serve all'avvio) |
 | `src/three/panels.ts` | HTML dei pannelli laterali e quiz, scaricato a parte a fine ingresso o al primo clic |
 | `src/three/game.ts` | Beer pong sul mobile |
+| `src/three/boot.ts` | Avvio: lascia disegnare il loader, poi scarica `main.ts` (senza, lo schermo restava nero) |
 | `src/three/main.ts` | Camera, render solo su richiesta, interazioni, ombre di contatto (`CONTACT`), modalità visore |
 | `src/three/intro.ts` | Ingresso animato degli oggetti |
 | `src/three/post.ts` | Occlusione ambientale (GTAO a mezza risoluzione) e grade |

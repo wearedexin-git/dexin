@@ -117,3 +117,11 @@ h2 span { display: block; }
   .side span, .side i::after { transition: none; }
   * { animation: none !important; }
 }
+
+/* 18/12 accessibilità (analisi WCAG): testi piccoli da 10 a 12 px, seconda riga dei titoli con contorno più spesso e più chiaro,
+   barra di scorrimento di nuovo visibile (sottile e scura) così si capisce quanto manca */
+.skip, .btn, .side span, .to3d, .socials a, .legal, .card .label, .tagline { font-size: 12px; }
+.l2 { -webkit-text-stroke: 1.5px rgba(255, 255, 255, .8); }
+html { scrollbar-width: thin; scrollbar-color: #555 #050505; }
+html::-webkit-scrollbar { width: 8px; background: #050505; }
+html::-webkit-scrollbar-thumb { background: #555; border-radius: 4px; }

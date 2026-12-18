@@ -22,7 +22,10 @@ const sheet = $<HTMLDialogElement>('sheet');
 const sheetBody = $('sheet-body');
 const toastEl = $('toast');
 const xrEl = $('xr');
+const srLive = $('sr-live');
+const hide = (sel: string, on: boolean) => document.querySelectorAll<HTMLElement>(sel).forEach((e) => (e.inert = on));
 const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const touchUI = matchMedia('(hover:none)');
 const portrait = () => innerWidth < innerHeight;
 
 // ritocchi di interfaccia: link alla versione classica, suggerimento più alto, etichette raggiungibili da tastiera
@@ -211,6 +214,7 @@ function focusScreen(kind: Screen) {
   cueOff();
   backBtn.hidden = false;
   chair.visible = false;
+  hide('.hud,.foot3d', true); // 18/12: nascosti anche alla tastiera (prima Tab finiva su pulsanti invisibili)
   document.body.classList.add('is-focus'); // come nella reference: davanti allo schermo resta solo "Torna alla scrivania", in alto
   document.title = `${kind === 'mac' ? 'MacBook' : kind === 'ipad' ? 'iPad' : 'Lavagna'} — Dexin`;
   rig.parallaxTarget.set(0, 0);
@@ -297,7 +301,8 @@ const quality = (() => {
       shadowSig = NaN;
     }
   };
-  try { level = Math.min(3, Number(sessionStorage.getItem(KEY)) || 0); } catch { /* ignora */ }
+  // 18/12: sul telefono si parte senza occlusione morbida (il passaggio più pesante): resta fluido anche sui modelli economici
+  try { level = Math.min(3, Number(sessionStorage.getItem(KEY)) || (touchUI.matches && Math.min(screen.width, screen.height) < 600 ? 1 : 0)); } catch { /* ignora */ }
   return {
     get level() { return level; },
     apply,
@@ -404,6 +409,10 @@ if (!reduceMotion) setInterval(() => {
 function goZone(id: ZoneId, then?: () => void) {
   if (mode === 'game' || mode === 'xr') return;
   const z = zones[id];
+  // 18/12 tastiera: se si arriva da un'etichetta, dal menu o da «Torna», all'arrivo il focus va sulla prima etichetta della zona
+  const ae = document.activeElement, kb = labelsEl.contains(ae) || ae === menuBtn || ae === backBtn;
+  srLive.textContent = z.title; // letto dai lettori di schermo: dove sei adesso
+  hide('.hud,.foot3d', false);
   if (id !== 'tech') padStop();
   zone = z;
   if (focus === 'lavagna') stopLavagna();
@@ -420,6 +429,7 @@ function goZone(id: ZoneId, then?: () => void) {
   history.replaceState(null, '', location.pathname + location.search + (id === 'hub' ? '' : `#${id}`));
   flyTo(poseFor(z), id === 'hub' ? 1.4 : 1.2, () => {
     // prima volta in una zona: l'etichetta dell'oggetto principale si accende per un attimo
+    if (kb) (labelEls.find((e) => !e.hidden) ?? menuBtn).focus();
     if (then) { guide = false; then(); return; } // 15/12: arrivati, si apre subito il pannello dell'oggetto cliccato
     if (guide && id !== 'hub') { guide = false; cue(MAIN[id as string]); }
   });
@@ -583,11 +593,12 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) padSt
 
 /* ---------- Etichette HTML agganciate agli oggetti 3D ---------- */
 
+const TEAM: Record<string, string> = { 'persona-1': 'Giuseppe', 'persona-2': 'Alessandra', 'persona-3': 'Marialessia' };
 function makeLabel(id: string, text: string, cls = '') {
   const b = document.createElement('button');
   b.className = `label3d ${cls}`.trim();
   b.dataset.id = id;
-  b.setAttribute('aria-label', text);
+  b.setAttribute('aria-label', TEAM[id] ? `${text}: ${TEAM[id]}` : text); // 18/12: i tre «Team» si distinguono per i lettori di schermo
   b.innerHTML = `<span class="dot" aria-hidden="true"></span><span class="text">${text}</span>`;
   b.addEventListener('click', () => (id.startsWith('zone:') ? goZone(id.slice(5) as ZoneId) : activate(id)));
   b.addEventListener('pointerenter', () => setHovered(id));
@@ -604,7 +615,7 @@ const labelEls = [
 const v3 = new THREE.Vector3();
 function placeLabels() {
   if (labelsEl.hidden) return;
-  const active = !rig.tween && (mode === 'hub' || mode === 'zone');
+  const active = entrance.done && !rig.tween && (mode === 'hub' || mode === 'zone'); // 18/12: niente etichette finché gli oggetti stanno arrivando
   labelsEl.classList.toggle('is-off', !active);
   const narrow = innerWidth < 600;
   for (const el of labelEls) {
@@ -630,7 +641,6 @@ try { for (const id of JSON.parse(localStorage.getItem('dexin3d-eggs') ?? '[]'))
 
 function updateEggs() {
   $('eggs-count').textContent = `${found.size}/${collectibles.length}`;
-  $('eggs-btn').setAttribute('aria-label', `Oggetti trovati: ${found.size} su ${collectibles.length}`);
   $('eggs-btn').classList.toggle('is-complete', found.size === collectibles.length); // 6/6: il pulsante diventa dorato
 }
 
@@ -804,7 +814,7 @@ async function startGame() {
 }
 
 /** 15/12: schermata con le regole del beer pong: si apre all'inizio di ogni partita e dal pulsante "Regole" */
-function showRules() { sheetFrom((u) => u.rules(matchMedia('(hover:none)').matches), true); }
+function showRules() { sheetFrom((u) => u.rules(touchUI.matches), true); }
 
 function exitGame() {
   if (mode !== 'game') return;
@@ -827,6 +837,7 @@ let xrLook = false; // true mentre si cerca: il mouse muove lo sguardo
 function enterXR() {
   padStop();
   mode = 'xr';
+  hide('.hud,.foot3d,#labels', true); // 18/12: sotto al nero del visore: la tastiera non ci deve arrivare
   xrLook = false;
   setHovered(null);
   backBtn.hidden = true;
@@ -856,6 +867,7 @@ function exitXR() {
   canvas.style.cursor = '';
   rig.parallaxTarget.set(0, 0);
   xrEl.hidden = true;
+  hide('.hud,.foot3d,#labels', false);
   mode = 'zone';
   backBtn.hidden = false;
   flyTo(poseFor(zones.tech), 1.2);
@@ -893,9 +905,14 @@ macMail.addEventListener('submit', (e) => {
   e.preventDefault();
   const f = new FormData(macMail);
   collect('contatto');
-  const subject = `${(f.get('subject') as string).trim() || 'Dal sito'} · ${f.get('name')}`;
-  location.href = `mailto:${MAIL}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(f.get('msg') as string)}`;
+  sendMail(`${(f.get('subject') as string).trim() || 'Dal sito'} · ${f.get('name')}`, f.get('msg') as string);
 });
+/* 18/12: la mail parte dal programma di posta (mailto). Chi usa la posta solo dal browser non vede aprirsi nulla:
+   subito dopo compare il pannello con «Apri in Gmail» e i pulsanti per copiare indirizzo e messaggio (panels.ts) */
+function sendMail(subject: string, body: string) {
+  location.href = `mailto:${MAIL}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+  ui().then((u) => u.mailHelp({ openSheet, sheetBody }, MAIL, subject, body), () => {});
+}
 
 function contact(light = false) {
   if (light) flash('green', 2500);
@@ -909,7 +926,7 @@ function contact(light = false) {
     e.preventDefault();
     const f = new FormData(e.target as HTMLFormElement);
     collect('contatto');
-    location.href = `mailto:${MAIL}?subject=${encodeURIComponent('Dal sito: ' + f.get('name'))}&body=${encodeURIComponent(f.get('msg') as string)}`;
+    sendMail('Dal sito: ' + f.get('name'), f.get('msg') as string);
   }));
 }
 
@@ -930,6 +947,7 @@ const quiz = () => ui().then((u) => u.quiz({ openSheet, sheetBody, collect }), (
 
 function openSheet(html: string) {
   sheetBody.innerHTML = html;
+  sheet.setAttribute('aria-label', sheetBody.querySelector('h2')?.textContent ?? 'Pannello'); // 18/12: il pannello ha il nome del suo titolo
   if (!menu.hidden) setMenu(false); // 15/12 fix ui: il menu non resta aperto dietro il pannello
   if (!sheet.open) sheet.showModal();
 }
@@ -959,6 +977,7 @@ function setMenu(open: boolean) {
   menuBtn.setAttribute('aria-expanded', String(open));
   menuBtn.textContent = open ? 'Chiudi' : 'Menu';
   if (open) menu.querySelector('button')?.focus();
+  else if (menu.contains(document.activeElement)) menuBtn.focus(); // 18/12: chiuso il menu (Esc), il focus torna su «Menu»
 }
 
 function leave() { setMenu(false); exitGame(); exitXR(); }
@@ -993,7 +1012,7 @@ addEventListener('keydown', (e) => {
     else if (mode === 'zone') goZone('hub');
   }
   // Invio/Spazio tirano la pallina, ma non se il focus è su un pulsante (altrimenti "Esci dal gioco" non si attiva da tastiera)
-  if (mode === 'game' && (e.key === 'Enter' || e.key === ' ') && !(e.target as HTMLElement).closest('button')) { game?.keyboardThrow(0.55, 0); e.preventDefault(); }
+  if (mode === 'game' && !(e.target as HTMLElement).closest('button') && game?.key(e.key)) e.preventDefault(); // 18/12: frecce per mirare
 });
 addEventListener('resize', resize);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) wake(); });
@@ -1054,9 +1073,10 @@ const entrance = createIntro(
       else if (guide) {
         // suggerimento d'avvio (7 s); se il visitatore non tocca nulla, a 9 s un solo invito sulla zona Gioco & contatti
         seen();
-        hint.textContent = `${matchMedia('(hover:none)').matches ? 'Tocca' : 'Clicca'} gli oggetti per scoprirli.`;
+        hint.textContent = `${touchUI.matches ? 'Tocca' : 'Clicca'} gli oggetti per scoprirli.`;
         hint.classList.remove('is-off');
-        guideTimer = setTimeout(() => { hint.classList.add('is-off'); guideTimer = setTimeout(() => cue('zone:gioco'), 2000); }, 7000);
+        // 18/12: sul telefono il suggerimento resta finché non si tocca lo schermo
+        if (!touchUI.matches) guideTimer = setTimeout(() => { hint.classList.add('is-off'); guideTimer = setTimeout(() => cue('zone:gioco'), 2000); }, 7000);
       }
       wake();
     },
