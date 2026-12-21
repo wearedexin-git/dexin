@@ -2,8 +2,9 @@
 // beer pong, contatti su telefono). Non servono all'avvio: questo file e content.ts si scaricano a parte, a fine
 // ingresso quando il browser è libero, o subito al primo clic che apre un pannello. Aspetto e comportamento invariati.
 import { collectibles } from './collezione';
-import { INFO, METODO, PRIZE, QUIZ } from './content';
+import { INFO, METODO, PRIZE, QUIZ, RECIPES, TEAM } from './content';
 import type { BestScore } from './game';
+import './recipe.css';
 
 const tagged = (tag: string, title: string, body: string) => `<p class="tag">${tag}</p><h2>${title}</h2><p>${body}</p>`;
 
@@ -29,8 +30,48 @@ export function prize(mail: string) {
 
 /** testo di un oggetto (poster, personaggi, visore…); undefined se l'oggetto non ha un testo */
 export function info(id: string) {
+  if (RECIPES[id]) return recipe(id);
+  if (TEAM[id]) return member(id);
   const i = INFO[id];
   return i && tagged(i.tag, i.title, i.body);
+}
+
+/** 21/12: scheda-ricetta dei poster (role="list": con list-style:none Safari/VoiceOver altrimenti non annuncia gli elenchi): testata coi colori del poster, ingredienti, preparazione, dove si serve e invito a scriverci */
+function recipe(id: string) {
+  const r = RECIPES[id];
+  return `<p class="tag">${r.tag}</p>
+    <div class="recipe recipe--${r.theme}">
+      <header class="recipe-head"><h2>${r.title}</h2><p class="recipe-lead">${r.lead}</p></header>
+      <p class="recipe-intro">${r.intro}</p>
+      <h3>Ingredienti</h3>
+      <ul class="recipe-ing" role="list">${r.ingredients.map(([k, v]) => `<li><strong>${k}</strong><span>${v}</span></li>`).join('')}</ul>
+      <h3>Preparazione</h3>
+      <ol class="recipe-steps" role="list">${r.steps.map((s) => `<li>${s}</li>`).join('')}</ol>
+      <h3>Si serve in</h3>
+      <ul class="recipe-serve" role="list">${r.serve.map((s) => `<li>${s}</li>`).join('')}</ul>
+      <div class="recipe-cta"><p id="recipe-cta-line">${r.cta.line}</p><button class="cta" data-act="contact" aria-describedby="recipe-cta-line">${r.cta.label} <span aria-hidden="true">→</span></button></div>
+    </div>`;
+}
+
+/** 21/12: scheda personaggio del team: iniziali al posto della foto, ruolo, mantra, abilità e il resto del team */
+function member(id: string) {
+  const m = TEAM[id];
+  const others = Object.entries(TEAM).filter(([k]) => k !== id);
+  return `<p class="tag">Team · Co-founder</p>
+    <div class="recipe member member--${m.theme}">
+      <header class="recipe-head member-head">
+        <span class="member-avatar" aria-hidden="true">${m.initials}</span>
+        <div><h2 tabindex="-1">${m.name}</h2><p class="member-role">${m.role}</p></div>
+      </header>
+      <h3>Mantra</h3>
+      <blockquote class="member-mantra"><p>${m.mantra}</p></blockquote>
+      <h3>Abilità</h3>
+      <ul class="recipe-serve member-skills" role="list">${m.skills.map((s) => `<li>${s}</li>`).join('')}</ul>
+      <h3>Il resto del team</h3>
+      <div class="member-others">${others.map(([k, o]) => `<button class="member-other member--${o.theme}" data-act="${k}">
+        <span class="member-avatar" aria-hidden="true">${o.initials}</span><span><strong>${o.name}</strong><span>${o.role}</span></span></button>`).join('')}</div>
+      <div class="recipe-cta"><p id="recipe-cta-line">Ti piace la squadra?</p><button class="cta" data-act="contact" aria-describedby="recipe-cta-line">Lavoriamo insieme <span aria-hidden="true">→</span></button></div>
+    </div>`;
 }
 
 export const metodo = () => `${tagged(METODO.tag, METODO.title, METODO.body)}

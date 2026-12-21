@@ -16,12 +16,73 @@ export const PRIZE = {
 
 export const INFO: Record<string, { tag: string; title: string; body: string }> = {
   divano: { tag: 'Team', title: 'Chi siede sul divano', body: 'Ogni personaggio è una persona del team. Toccali: rispondono.' },
-  'persona-1': { tag: 'Team', title: 'Giuseppe Di Fuccia · Ruolo', body: 'Breve bio e un fun fact. (Da compilare con i dati veri del team.)' },
-  'persona-2': { tag: 'Team', title: 'Alessandra Rosa · Ruolo', body: 'Breve bio e un fun fact. (Da compilare con i dati veri del team.)' },
-  'persona-3': { tag: 'Team', title: 'Marialessia Barbato · Ruolo', body: 'Breve bio e un fun fact. (Da compilare con i dati veri del team.)' },
-  'poster-margarita': { tag: 'Cosa facciamo', title: 'Ricetta n. 1 · Esperienze', body: 'Progettiamo esperienze phygital e digitali che abbiano risultati reali per i nostri partner. Progettare esperienze non è disegnare interfacce: è creare relazioni tra persone, spazi e tecnologie, e rendere semplice e naturale ciò che conta davvero.<br><br>Uniamo design, codice, nuove tecnologie e idee di business per moltiplicarne impatto e risultati.<br><br><strong>Ingredienti:</strong> dati, UX engineering, tecnologia, persone.' },
-  'poster-macchiato': { tag: 'Cosa facciamo', title: 'Ricetta n. 2 · Il gioco è una cosa seria', body: 'Corto, intenso, ben fatto. In Dexin odiamo la noia: nei workshop usiamo il <strong>gamestorming</strong>, tecniche di gioco che aiutano a trovare la soluzione migliore. E progettiamo meccaniche di <strong>gamification</strong> che creano community, engagement e riconoscibilità.<br><br>Poi aiutiamo i team con cui lavoriamo a ottimizzare i processi e ad adottare i nuovi strumenti tecnologici.<br><br><strong>Ingredienti:</strong> gioco, facilitazione, metodo.' },
   xr: { tag: 'Modalità visore', title: 'Esperienze phygital', body: 'Progettiamo esperienze phygital e digitali, dove persone, spazi e tecnologie lavorano insieme. Qui vedrai i nostri progetti come li vedresti indossando un visore.' },
+};
+
+/** 21/12: schede del team (testi forniti dall'utente, adattati). `theme` = colore del semaforo sulla scrivania */
+export interface Member { name: string; initials: string; role: string; mantra: string; skills: string[]; theme: 'red' | 'yellow' | 'green' }
+export const TEAM: Record<string, Member> = {
+  'persona-1': {
+    name: 'Giuseppe Di Fuccia', initials: 'GD', theme: 'yellow',
+    role: 'Head of “Scegli tu”',
+    mantra: 'Non è un sorriso, è una paresi.',
+    skills: ['Facilitazione', 'Gamestorming', 'Psicologo', 'Formazione', 'Coding di cose divertenti', 'Design di cose meno divertenti'],
+  },
+  'persona-2': {
+    name: 'Alessandra Rosa', initials: 'AR', theme: 'red',
+    role: 'Head of Development',
+    mantra: 'Hanno rotto il <span aria-hidden="true">c***o</span><span class="sr">[censura]</span>. Ma si può fare.', // asterischi nascosti allo screen reader
+    skills: ['App development', 'Editing', 'Giochi di ruolo', 'Content development', 'Game design', 'Mass Effect'],
+  },
+  'persona-3': {
+    name: 'Marialessia Barbato', initials: 'MB', theme: 'green',
+    role: 'Head of UX',
+    mantra: 'I componenti li faccio dopo.',
+    skills: ['UI design', 'UX workshop', 'Pilates', 'Vibe coding', 'Content development', 'Cake design'],
+  },
+};
+
+/** 21/12: i due poster aprono una scheda-ricetta (testi forniti dall'utente); `theme` riprende i colori del poster */
+export interface Recipe {
+  theme: 'margarita' | 'macchiato';
+  tag: string; title: string; lead: string; intro: string;
+  ingredients: [string, string][]; steps: string[]; serve: string[];
+  cta: { line: string; label: string };
+}
+export const RECIPES: Record<string, Recipe> = {
+  'poster-margarita': {
+    theme: 'margarita',
+    tag: 'Cosa facciamo',
+    title: 'Dexin Margarita',
+    lead: 'Esperienze digital e phygital, mescolato non shakerato.',
+    intro: '<strong lang="en">Not only Tequila.</strong> Conta il dosaggio. Misceliamo persone, spazi e tecnologie, con coding e design serviti freddi.',
+    ingredients: [
+      ['Persone', 'la base, sempre'],
+      ['UX engineering', 'design e codice, shakerati insieme'],
+      ['Dati', 'spremuti al momento'],
+      ['Tecnologia', 'quanto basta, mai per fare scena'],
+      ['Exhibit design', "se l'occasione lo richiede"],
+    ],
+    steps: ['Parti dalle persone.', "Fissa l'obiettivo.", 'Misura con i dati.', 'Assaggia: testa.', 'Correggi la dose. Ripeti.'],
+    serve: ['Gamification per eventi e app', 'Formazione', 'Tool per il design', 'Content strategy', 'Workshop di service e product design', 'App negli spazi fisici'],
+    cta: { line: 'Il prossimo giro lo offriamo noi.', label: 'Parliamone' },
+  },
+  'poster-macchiato': {
+    theme: 'macchiato',
+    tag: 'Cosa facciamo',
+    title: 'Dexin Macchiato',
+    lead: 'Corto, intenso, dal gusto memorabile.',
+    intro: '<strong lang="en">What else?</strong> Caffeina vs noia: nei workshop usiamo il gamestorming per arrivare alla soluzione migliore. Progettiamo meccaniche di gamification che creano community, engagement e riconoscibilità. Il segreto è nella schiuma ;)',
+    ingredients: [
+      ['Metodo', 'ristretto, intenso e ben fatto'],
+      ['Facilitazione', 'macinata fine, per estrarre le idee migliori'],
+      ['Gamification', 'tostata su misura per ogni community'],
+      ['Nuovi strumenti', "serviti a fianco, semplici come un bicchiere d'acqua"],
+    ],
+    steps: ['Scalda la tazza: si parte dal team.', 'Metti in gioco le idee.', 'Scegli la migliore, insieme.', 'Aggiungi la schiuma.', "Misura l'engagement. Ripeti."],
+    serve: ['Workshop di gamestorming', 'Gamification per eventi fisici', 'App gamificate', 'Community building', 'Formazione', 'Adozione di nuovi strumenti e processi'],
+    cta: { line: 'Ci prendiamo un caffè?', label: 'Parliamone' },
+  },
 };
 
 // 15/12: qui c'è il testo sul processo (prima pensato per la lavagna, che ora si usa per disegnare)

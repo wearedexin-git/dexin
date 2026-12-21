@@ -960,6 +960,7 @@ sheet.addEventListener('click', (e) => {
   else if (act === 'retry' || act === 'play') { sheet.close(); if (mode === 'game') game?.start(); } // 15/12: ogni "Gioca"/"Riprova" fa ripartire la partita da capo
   else if (act === 'exit') { sheet.close(); exitGame(); }
   else if (act === 'quiz') quiz();
+  else if (act?.startsWith('persona-')) { sheetBody.scrollTop = 0; activate(act); setTimeout(() => sheetBody.querySelector<HTMLElement>('.member-head h2')?.focus(), 600); } // 21/12: dalla scheda di una persona si passa alle altre
   else if (act === 'contact') { sheet.close(); exitGame(); setTimeout(contact, mode === 'game' ? 900 : 0); }
 });
 

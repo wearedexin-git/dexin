@@ -1,0 +1,87 @@
+/* 21/12: scheda-ricetta dei poster Margarita e Macchiato. I colori riprendono quelli disegnati sui poster (props.ts);
+   i colori del testo sono scuriti per restare leggibili (contrasto AA). Si scarica insieme a panels.ts. */
+.recipe { --accent: #3d6e12; --tint: #d9ea8f; --tint-soft: #f3f8df; --head-ink: #2c3512; --head-font: 900 34px/1.05 Georgia, "Times New Roman", serif; }
+.recipe--macchiato { --accent: #9c4330; --tint: #f2ecdc; --tint-soft: #f8f4ea; --head-ink: #231f1c; --head-font: 400 40px/1 Impact, "Arial Narrow", "Helvetica Neue", sans-serif; }
+
+.recipe-head { margin: 4px 0 18px; padding: 22px 22px 20px; border-radius: 16px; background: var(--tint); color: var(--head-ink); }
+.recipe-head h2 { margin: 0 0 8px; font: var(--head-font); letter-spacing: 0; text-transform: uppercase; }
+.recipe--margarita .recipe-head h2 { color: #3d6e12; } /* 4,7:1 sulla tinta lime (era 3,7) */
+.recipe-lead { margin: 0; font: italic 17px/1.35 Georgia, serif; }
+
+.recipe-intro { margin: 0 0 22px; font-size: 16px; font-weight: 400; line-height: 1.55; }
+.recipe-intro strong { font-weight: 800; }
+
+.recipe h3 {
+  display: flex; align-items: center; gap: 10px;
+  margin: 22px 0 10px; font-size: 13px; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; color: #1a1a1a;
+}
+/* 21/12 accessibilità: titoletti in nero (in verde/rosso erano sotto 4,5:1 sul vetro); il colore resta nel segno a sinistra e nella riga */
+.recipe h3::before { content: ''; flex: none; width: 10px; height: 10px; border-radius: 3px; background: var(--accent); }
+.recipe h3::after { content: ''; flex: 1; height: 2px; border-radius: 1px; background: var(--accent); opacity: .5; }
+
+.recipe-ing { list-style: none; margin: 0; padding: 0; }
+.recipe-ing li { display: grid; grid-template-columns: minmax(110px, 38%) 1fr; gap: 12px; padding: 9px 0; border-bottom: 1px dashed rgba(0, 0, 0, .18); font-size: 15px; line-height: 1.4; }
+.recipe-ing li:last-child { border-bottom: 0; }
+.recipe-ing span { color: #333; font-weight: 400; }
+
+.recipe-steps { list-style: none; margin: 0; padding: 0; counter-reset: step; display: grid; gap: 8px; }
+.recipe-steps li { counter-increment: step; display: flex; align-items: center; gap: 12px; font-size: 15px; font-weight: 500; line-height: 1.4; }
+.recipe-steps li::before {
+  content: counter(step); flex: none; display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%;
+  background: var(--accent); color: #fff; font-size: 13px; font-weight: 800;
+}
+
+.recipe-serve { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
+.recipe-serve li { padding: 6px 12px; border-radius: 999px; background: var(--tint-soft); border: 1px solid var(--tint); font-size: 13px; font-weight: 600; color: #222; }
+
+.recipe-cta { margin-top: 26px; padding: 20px 22px; border-radius: 16px; background: var(--ink); color: var(--paper); }
+.recipe-cta p { margin: 0 0 14px; font: italic 19px/1.3 Georgia, serif; }
+.recipe-cta .cta { background: var(--paper); color: var(--ink); border-color: var(--paper); cursor: pointer; }
+.recipe-cta .cta:hover { background: var(--tint); border-color: var(--tint); }
+.recipe-cta .cta:focus-visible { outline: 3px solid var(--paper); outline-offset: 3px; }
+
+/* modalità ad alto contrasto (Windows): i colori di sfondo spariscono, restano bordi e numeri leggibili */
+@media (forced-colors: active) {
+  .recipe-head, .recipe-cta, .recipe-serve li { border: 1px solid CanvasText; }
+  .recipe-steps li::before, .recipe h3::before { border: 1px solid CanvasText; }
+}
+
+@media (max-width: 420px) {
+  .recipe-ing li { grid-template-columns: 1fr; gap: 2px; }
+  .recipe-head h2 { font-size: 30px; }
+}
+
+/* ---------- 21/12: scheda personaggio del team (riusa testata, titoletti, etichette e chiusura della ricetta) ----------
+   Colori del semaforo sulla scrivania; i testi restano scuri sulle tinte chiare (contrasto ≥ 7:1). */
+.member--yellow { --accent: #e0a000; --tint: #ffe7a3; --tint-soft: #fff6dc; }
+.member--red { --accent: #e5392c; --tint: #ffd2cd; --tint-soft: #fff0ee; }
+.member--green { --accent: #1f9d55; --tint: #c5f2d8; --tint-soft: #ebfbf2; }
+.member { --head-ink: #1a1a1a; }
+
+.member-head { display: flex; align-items: center; gap: 16px; }
+.member-head h2 { margin: 0 0 4px; font: 800 26px/1.1 ui-sans-serif, -apple-system, "SF Pro Text", Inter, sans-serif; letter-spacing: -.02em; text-transform: none; color: #1a1a1a; }
+.member-role { margin: 0; font-size: 15px; font-weight: 600; color: #2a2a2a; }
+.member-avatar {
+  flex: none; display: grid; place-items: center; width: 64px; height: 64px; border-radius: 50%;
+  background: #1a1a1a; color: #fff; font-size: 22px; font-weight: 800; letter-spacing: .02em;
+  box-shadow: 0 0 0 4px var(--paper), 0 0 0 7px var(--accent);
+}
+
+.member-mantra { position: relative; margin: 0; padding: 4px 0 4px 22px; border-left: 4px solid var(--accent); }
+.member-mantra p { margin: 0; font: italic 22px/1.3 Georgia, "Times New Roman", serif; color: #1a1a1a; }
+.member-mantra p::before { content: '«'; } .member-mantra p::after { content: '»'; }
+
+.member-others { display: grid; gap: 8px; }
+.member-other {
+  display: flex; align-items: center; gap: 12px; width: 100%; padding: 10px 14px; text-align: left; cursor: pointer;
+  border: 1px solid rgba(0, 0, 0, .14); border-radius: 14px; background: rgba(255, 255, 255, .55); color: #1a1a1a; font: inherit;
+  transition: background .2s, border-color .2s;
+}
+.member-other:hover { background: var(--tint-soft); border-color: var(--accent); }
+.member-other:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
+.member-other .member-avatar { width: 38px; height: 38px; font-size: 13px; box-shadow: 0 0 0 2px var(--paper), 0 0 0 4px var(--accent); }
+.member-other strong { display: block; font-size: 15px; }
+.member-other strong + span { display: block; font-size: 13px; font-weight: 400; color: #333; }
+@media (forced-colors: active) { .member-avatar { border: 1px solid CanvasText; } .member-other { border: 1px solid ButtonText; } }
+@media (max-width: 420px) { .member-avatar { width: 54px; height: 54px; font-size: 19px; } .member-head h2 { font-size: 22px; } }
+.member-head h2:focus { outline: none; }
