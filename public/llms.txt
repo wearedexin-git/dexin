@@ -1,0 +1,33 @@
+# Dexin
+
+> Dexin è uno studio di UX engineering e comunicazione con sede a Napoli (Dexin S.r.l). Unisce design, codice, nuove tecnologie e idee di business per moltiplicarne impatto e risultati. Slogan: "Human Intelligence. Multiplied."
+
+## Cosa fa
+- Esperienze digitali e phygital, progettate partendo da persone, spazi e tecnologie
+- UX engineering: design e codice insieme
+- Gamification per eventi e app, campagne di gamification per eventi fisici, app gamificate
+- Workshop di gamestorming, di service design e di product design
+- Formazione, adozione di nuovi strumenti e processi
+- Content strategy, community building, tool per il design, app negli spazi fisici, exhibit design
+
+## Metodo
+Si parte dalle persone, si fissa l'obiettivo, si misura con i dati, si testa e si corregge, in cicli ripetuti. Nei workshop si usano tecniche di gioco (gamestorming) per scegliere insieme la soluzione migliore.
+
+## Team
+- Giuseppe Di Fuccia: co-founder. Facilitazione, gamestorming, formazione, psicologo; coding e design
+- Alessandra Rosa: co-founder, Head of Development. App development, editing, content development, game design
+- Marialessia Barbato: co-founder, Head of UX. UI design, UX workshop, vibe coding, content development
+
+## Pagine
+- [Versione classica con servizi, team e domande frequenti](https://wearedexin.com/classico.html): tutto il contenuto del sito in testo
+- [Sito 3D](https://wearedexin.com/): la scrivania dello studio esplorabile in 3D (richiede JavaScript e WebGL)
+- [Privacy](https://wearedexin.com/privacy.html)
+
+## Contatti
+- Email: hello@wearedexin.com
+- Indirizzo: Via Salvador Dalì 7, 80126 Napoli, Italia
+- P.IVA e C.F.: 11034001211
+- Instagram: https://www.instagram.com/dexin.media/
+- LinkedIn: https://www.linkedin.com/company/dexin-media/
+- YouTube: https://www.youtube.com/@dexin_media
+- TikTok: https://www.tiktok.com/@dexin.media

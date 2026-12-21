@@ -3,8 +3,8 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-    <title>Dexin — UXE &amp; comunicazione</title>
-    <meta name="description" content="Dexin è uno studio di UX engineering e comunicazione. Esplora la nostra scrivania in 3D." />
+    <title>Dexin — UX engineering, esperienze phygital e gamification · Napoli</title>
+    <meta name="description" content="Dexin è uno studio di UX engineering e comunicazione a Napoli: esperienze digitali e phygital, gamification, workshop di gamestorming e formazione. Esplora la nostra scrivania in 3D." />
     <meta name="theme-color" content="#000000" />
     <link rel="canonical" href="https://wearedexin.com/" />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
@@ -21,6 +21,7 @@
     <meta property="og:image:alt" content="La scrivania di Dexin in 3D" />
     <meta property="og:locale" content="it_IT" />
     <meta name="twitter:card" content="summary_large_image" />
+    <link rel="alternate" type="text/plain" href="/llms.txt" title="Dexin per assistenti AI" />
     <link rel="stylesheet" href="/src/styles.css" />
     <link rel="stylesheet" href="/src/three/three.css" />
     <noscript><style>.loader{display:none!important}</style></noscript>
@@ -31,6 +32,13 @@
     <main id="stage3d" aria-label="Scrivania Dexin esplorabile in 3D">
       <h1 class="sr">Dexin, studio di UX engineering e comunicazione: la nostra scrivania in 3D</h1>
       <canvas id="gl" aria-hidden="true"></canvas>
+      <!-- 21/12 SEO/GEO: chi non esegue JavaScript (molti crawler degli assistenti AI) legge comunque chi siamo e trova la versione completa -->
+      <noscript>
+        <div style="position:relative;z-index:5;max-width:640px;margin:0 auto;padding:48px 24px;color:#000;font:16px/1.6 system-ui,sans-serif">
+          <p><strong>Dexin</strong> è uno studio di UX engineering e comunicazione con sede a Napoli. Progettiamo esperienze digitali e phygital, gamification per eventi e app, workshop di gamestorming, service e product design, formazione e content strategy.</p>
+          <p>Il sito 3D richiede JavaScript. Leggi tutto, con servizi, team e domande frequenti, nella <a href="/classico.html">versione classica</a>. Scrivici a <a href="mailto:hello@wearedexin.com">hello@wearedexin.com</a>.</p>
+        </div>
+      </noscript>
       <div id="labels"></div>
     </main>
 
