@@ -1,0 +1,11 @@
+/* 21/12 Natale: pulsantino per spegnere la musichetta; compare in basso a sinistra e sparisce a fine brano */
+.xmas-stop {
+  position: fixed; z-index: 40; left: 16px; bottom: max(64px, calc(env(safe-area-inset-bottom) + 52px));
+  display: inline-flex; align-items: center; gap: 6px; color: var(--paper); cursor: pointer;
+  opacity: 0; transform: translateY(10px); transition: opacity .3s, transform .3s;
+}
+.xmas-stop.is-on { opacity: 1; transform: none; }
+.xmas-stop span { display: inline-block; transform-origin: 50% 10%; }
+.xmas-stop.is-on span { animation: xmas-ring 1.2s ease-in-out infinite; }
+@keyframes xmas-ring { 0%, 100% { transform: rotate(0); } 25% { transform: rotate(14deg); } 75% { transform: rotate(-14deg); } }
+@media (prefers-reduced-motion: reduce) { .xmas-stop.is-on span { animation: none; } }

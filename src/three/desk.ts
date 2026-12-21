@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { canvasTexture } from './scene';
 import type { Props, PropsCtx } from './props';
 import { buildDevices } from './devices';
+import { isNatale } from './natale';
 
 export interface Mood {
   /** riapplica luci e colori (da chiamare dopo aver impostato la mappa d'ambiente) */
@@ -147,7 +148,9 @@ export function buildDeskExtras(ctx: PropsCtx, L: DeskLights, props: Props): Moo
   plant.position.set(9.6, 0.0, -1.8); // lato destro, vicino all'alieno
   plant.scale.setScalar(0.6);
   plant.name = 'pianta';
+  // 21/12 Natale: la piantina (qui sopra, invariata) diventa un alberello cliccabile; finite le feste torna da sola (natale.ts)
   add(plant);
+  if (isNatale()) import('./albero').then(({ natalizza }) => { natalizza(plant); shadowed(plant); pickable(plant, 'albero'); }).catch(() => { /* senza rete resta la piantina */ });
 
   /* Atmosfera: sera calda (lampada accesa) o ufficio luminoso di giorno (lampada spenta).
      15/12: un clic sulla lampada da terra passa dall'una all'altra con una dissolvenza breve */

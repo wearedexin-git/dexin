@@ -149,6 +149,10 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .menu-legal a { color: inherit; }
 .menu button { display: block; width: 100%; text-align: left; padding: 10px 16px; border: 0; background: none; border-radius: 10px; font-weight: 600; }
 .menu button:hover { background: rgba(255, 255, 255, .1); }
+/* 21/12 Natale: voce del menu che apre il gioco in una nuova scheda, uguale ai pulsanti */
+.menu .menu-link { display: block; padding: 10px 16px; border-radius: 10px; font-weight: 600; color: inherit; text-decoration: none; }
+.menu .menu-link:hover { background: rgba(255, 255, 255, .1); }
+.menu .menu-link:focus-visible { outline: 3px solid var(--paper); outline-offset: 2px; }
 
 /* ---------- Pannello ---------- */
 

@@ -8,6 +8,7 @@ import type * as Panels from './panels'; // testi dei pannelli: si scaricano a p
 import { createIntro } from './intro';
 import { onPadChange, padStop, padTouch } from './devices';
 import { isMuted, mountSoundButton, onSoundChange, sounds } from './sounds';
+import { isNatale, NATALE, openNatale } from './natale';
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const canvas = $<HTMLCanvasElement>('gl');
@@ -513,7 +514,7 @@ function rootOf(id: string) {
 }
 
 // 15/12: chip col nome dell'oggetto che segue il mouse (solo col mouse; sul telefono ci sono le etichette)
-const CHIP: Record<string, string> = { ...LABELS, lampada: 'Sera o giorno?' };
+const CHIP: Record<string, string> = { ...LABELS, lampada: 'Sera o giorno?', albero: `${NATALE.etichetta} ↗` };
 const chip = Object.assign(document.createElement('div'), { className: 'chip-hover' });
 chip.setAttribute('aria-hidden', 'true');
 document.body.append(chip);
@@ -743,6 +744,11 @@ function activate(id: string) {
 
   if (id === 'beerpong') { sounds.balls(); flash('yellow', 0); startGame(); }
   else if (id === 'alieno') { squash(props.alien); collect('alieno'); }
+  else if (id === 'albero') { // 21/12: gioco di Natale in una nuova scheda e musichetta (se i suoni sono accesi)
+    openNatale();
+    const t = rootOf('albero'); if (t) hop(t, 0.12, 0);
+    if (!isMuted()) { padStop(); import('./albero').then((m) => m.jingle()).catch(() => { /* senza rete niente musica */ }); }
+  }
   else if (id === 'omino') { hop(props.omino); collect('omino'); togglePsy(); } // 21/12: l'omino accende la modalità psichedelica
   else if (id === 'macbook') contact(); // 18/12: «Primo contatto» si prende inviando il modulo, non col clic
   else if (id === 'visore') enterXR();
@@ -1021,6 +1027,13 @@ menu.addEventListener('click', (e) => {
   else if (obj) setTimeout(() => activate(obj), 50);
   else contact();
 });
+// 21/12 Natale: il gioco si raggiunge anche dal menu (tastiera e lettori di schermo), in una nuova scheda
+if (isNatale()) {
+  const li = document.createElement('li');
+  li.append(Object.assign(document.createElement('a'), { className: 'menu-link', href: NATALE.url, target: '_blank', rel: 'noopener', textContent: `🎄 ${NATALE.etichetta}` }));
+  li.firstElementChild!.append(Object.assign(document.createElement('span'), { className: 'sr', textContent: ' (si apre in una nuova scheda)' }));
+  $('menu-list').append(li);
+}
 // "Contatti" sempre visibile accanto al Menu: un clic da qualsiasi zona, anche durante un gioco
 menuBtn.before(Object.assign(document.createElement('button'), { className: 'pill', textContent: 'Contatti', onclick: () => { leave(); contact(); } }));
 backBtn.addEventListener('click', () => goZone('hub'));
@@ -1029,7 +1042,7 @@ $('xr-exit').addEventListener('click', exitXR);
 $('eggs-btn').addEventListener('click', showEggs);
 // 15/12: un solo interruttore per tutti i suoni del sito (scrivania, beer pong e musica dell'iPad)
 mountSoundButton($('eggs-btn'));
-onSoundChange((m) => { if (game) game.sfx.muted = m; if (m) padStop(); psy?.mute(m); });
+onSoundChange((m) => { if (game) game.sfx.muted = m; if (m) { padStop(); if (isNatale()) import('./albero').then((x) => x.stopJingle()); } psy?.mute(m); });
 
 addEventListener('keydown', (e) => {
   if (sheet.open) return;

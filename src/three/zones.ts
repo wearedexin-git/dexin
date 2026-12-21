@@ -93,7 +93,7 @@ export const objectZone: Record<string, ZoneId> = {
 };
 
 /** oggetti che reagiscono subito anche dalla scrivania intera (gli easter egg) */
-export const instant = new Set(['alieno', 'omino']);
+export const instant = new Set(['alieno', 'omino', 'albero']); // 21/12: l'alberello di Natale apre subito il gioco
 
 export const LABELS: Record<string, string> = {
   beerpong: 'Beer pong',
