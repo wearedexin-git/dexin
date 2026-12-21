@@ -1,0 +1,40 @@
+/* 21/12 modalità psichedelica: pulsante che fluttua per uscire e interfaccia che cambia colore piano piano.
+   Niente lampi: le tinte girano in 14 secondi. Il pulsante si ferma sotto il mouse o col focus, così si prende facilmente. */
+.psy-exit {
+  position: fixed; z-index: 40; left: 50%; bottom: max(84px, calc(env(safe-area-inset-bottom) + 72px));
+  display: inline-flex; align-items: center; gap: 8px;
+  padding: 14px 24px; border: 3px solid transparent; border-radius: 999px; cursor: pointer;
+  font: 800 16px/1 ui-sans-serif, -apple-system, "SF Pro Text", Inter, sans-serif; color: #fff;
+  background:
+    linear-gradient(#111, #111) padding-box,
+    conic-gradient(from var(--psy-a, 0deg), #ff4b3e, #ffc83d, #3ddc84, #4bb8ff, #b36bff, #ff4b3e) border-box;
+  box-shadow: 0 10px 40px rgba(179, 107, 255, .55), 0 0 0 1px rgba(255, 255, 255, .25);
+  opacity: 0; transform: translateX(-50%) scale(.6);
+  transition: opacity .4s, transform .4s cubic-bezier(.3, 1.6, .5, 1);
+}
+.psy-exit span { font-size: 20px; }
+.psy-exit.is-on {
+  opacity: 1; transform: translateX(-50%);
+  animation: psy-float 9s ease-in-out infinite, psy-ring 6s linear infinite;
+}
+.psy-exit:hover, .psy-exit:focus-visible { animation-play-state: paused; }
+.psy-exit:focus-visible { outline: 3px solid #fff; outline-offset: 4px; }
+
+@property --psy-a { syntax: '<angle>'; inherits: false; initial-value: 0deg; }
+@keyframes psy-ring { to { --psy-a: 360deg; } }
+@keyframes psy-float {
+  0%, 100% { transform: translate(-50%, 0) rotate(-3deg); }
+  25% { transform: translate(calc(-50% + 70px), -26px) rotate(2deg); }
+  50% { transform: translate(calc(-50% + 10px), -48px) rotate(4deg); }
+  75% { transform: translate(calc(-50% - 70px), -20px) rotate(-2deg); }
+}
+
+/* l'interfaccia intorno alla scena cambia tinta lentamente */
+body.is-psy .hud, body.is-psy #labels, body.is-psy .foot3d { animation: psy-hue 14s linear infinite; }
+@keyframes psy-hue { to { filter: hue-rotate(360deg) saturate(1.6); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .psy-exit.is-on { animation: none; }
+  body.is-psy .hud, body.is-psy #labels, body.is-psy .foot3d { animation: none; filter: saturate(1.4); }
+}
+@media (forced-colors: active) { .psy-exit { border: 2px solid ButtonText; } }

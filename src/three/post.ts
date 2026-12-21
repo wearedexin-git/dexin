@@ -69,6 +69,9 @@ export function createPost(renderer: THREE.WebGLRenderer, scene: THREE.Scene, ca
       composer.setPixelRatio(renderer.getPixelRatio());
       composer.setSize(w, h);
     },
+    /** 21/12: aggiunge/toglie un effetto a tutto schermo prima di correzione colore e uscita (modalità psichedelica) */
+    addEffect(pass: ShaderPass) { composer.insertPass(pass, composer.passes.length - 2); },
+    removeEffect(pass: ShaderPass) { composer.removePass(pass); pass.dispose(); },
     /** accende/spegne l'occlusione (qualità automatica) */
     setAO(on: boolean) { aoOn = on; if (ao) ao.enabled = on; },
   };

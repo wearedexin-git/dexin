@@ -143,6 +143,9 @@ const post = (() => {
     render: () => (real ? real.render() : renderer.render(scene, camera)),
     setSize: (w: number, h: number) => real?.setSize(w, h),
     setAO: (on: boolean) => { aoOn = on; real?.setAO(on); },
+    // 21/12: effetti a tutto schermo aggiunti al volo (modalità psichedelica); senza post.ts non succede nulla
+    addEffect: (p: Parameters<NonNullable<typeof real>['addEffect']>[0]) => real?.addEffect(p),
+    removeEffect: (p: Parameters<NonNullable<typeof real>['removeEffect']>[0]) => real?.removeEffect(p),
   };
 })();
 
@@ -345,11 +348,35 @@ function frame(now: number) {
   last = now;
   if (pendingHover) { const p = pendingHover; pendingHover = null; if (entrance.done && (mode === 'hub' || mode === 'zone') && !focus) setHovered(pick(p)); }
   const busy = tick(dt);
+  if (psy && !psy.update(dt)) psy = null; // 21/12: la modalità psichedelica si anima di continuo
   draw();
   placeLabels();
   placeMacMail();
-  if (busy || now < awakeUntil) requestAnimationFrame(frame);
+  if (busy || now < awakeUntil || psy) requestAnimationFrame(frame);
   else running = false;
+}
+
+/* 21/12 modalità psichedelica (psico.ts): si scarica al primo clic sull'omino, si spegne col pulsante che fluttua o con Esc */
+let psy: ReturnType<typeof import('./psico').startPsy> | null = null;
+let psyOn = false;
+function togglePsy(on = !psyOn) {
+  if (on === psyOn) return;
+  psyOn = on;
+  if (!on) {
+    psy?.stop();
+    srLive.textContent = 'Modalità psichedelica spenta.';
+    $('menu-btn').focus({ preventScroll: true });
+    wake();
+    return;
+  }
+  padStop();
+  import('./psico').then((m) => {
+    if (!psyOn) return; // spenta mentre si scaricava
+    psy?.stop(); // un'uscita ancora in corso
+    psy = m.startPsy({ post, muted: isMuted(), reduceMotion, onExit: () => togglePsy(false) });
+    srLive.textContent = 'Modalità psichedelica accesa. Per uscire premi Esc o il pulsante «Torna alla realtà».';
+    wake();
+  }, () => { psyOn = false; toast('La modalità psichedelica non si è caricata. Riprova tra poco.'); });
 }
 
 /** piccole animazioni degli oggetti: ogni funzione ritorna false quando ha finito */
@@ -716,7 +743,7 @@ function activate(id: string) {
 
   if (id === 'beerpong') { sounds.balls(); flash('yellow', 0); startGame(); }
   else if (id === 'alieno') { squash(props.alien); collect('alieno'); }
-  else if (id === 'omino') { hop(props.omino); collect('omino'); }
+  else if (id === 'omino') { hop(props.omino); collect('omino'); togglePsy(); } // 21/12: l'omino accende la modalità psichedelica
   else if (id === 'macbook') contact(); // 18/12: «Primo contatto» si prende inviando il modulo, non col clic
   else if (id === 'visore') enterXR();
   else if (id === 'lampada') { sounds.lamp(parts.mood.toggle()); wake(1000); } // sera ↔ giorno (la sera la lampada è accesa)
@@ -1002,12 +1029,13 @@ $('xr-exit').addEventListener('click', exitXR);
 $('eggs-btn').addEventListener('click', showEggs);
 // 15/12: un solo interruttore per tutti i suoni del sito (scrivania, beer pong e musica dell'iPad)
 mountSoundButton($('eggs-btn'));
-onSoundChange((m) => { if (game) game.sfx.muted = m; if (m) padStop(); });
+onSoundChange((m) => { if (game) game.sfx.muted = m; if (m) padStop(); psy?.mute(m); });
 
 addEventListener('keydown', (e) => {
   if (sheet.open) return;
   if (e.key === 'Escape') {
     if (!menu.hidden) setMenu(false);
+    else if (psyOn) togglePsy(false);
     else if (mode === 'game') exitGame();
     else if (mode === 'xr') exitXR();
     else if (mode === 'zone') goZone('hub');
